@@ -1,14 +1,19 @@
 #include "game/LlCompat.h"
 
+#include "mc/util/VariantParameterList.h"
 #include "mc/world/actor/Actor.h"
 #include "mc/world/item/Item.h"
 #include "mc/world/item/ItemStack.h"
+#include "mc/world/item/ItemTag.h"
+#include "mc/world/item/crafting/Recipe.h"
 #include "mc/world/level/BlockPos.h"
 #include "mc/world/level/BlockSource.h"
 #include "mc/world/level/Level.h"
 #include "mc/world/level/block/Block.h"
 #include "mc/world/level/block/BlockChangeContext.h"
 #include "mc/world/level/block/BlockType.h"
+#include "mc/world/level/block/actor/FurnaceBlockActor.h"
+#include "mc/world/phys/AABB.h"
 
 #if BR_LL_VERSION == 2660
 #include "mc/world/level/BlockDestroySound.h"
@@ -54,11 +59,41 @@ float destroySpeed(Block const& block) {
 #endif
 }
 
+bool canPlaceIn(BlockSource& region, AABB const& box) {
+#if BR_LL_VERSION >= 2660
+    // getEntities tests the actors' actual bounding boxes; drops don't block placement.
+    for (auto* actor : region.getEntities(box)) {
+        if (actor && !actor->mRemoved && actor->mBlocksBuilding) return false;
+    }
+    return true;
+#else
+    return region.isUnobstructedByEntities(box, nullptr);
+#endif
+}
+
 bool itemHasTag(ItemStack const& stack, ItemTag const& tag) {
 #if BR_LL_VERSION >= 2660
     return stack.mItem && stack.mItem->hasTag(tag);
 #else
     return stack.hasTag(tag);
+#endif
+}
+
+float furnaceFuelTicks(ItemStack const& stack) {
+#if BR_LL_VERSION >= 2660
+    auto const* item = stack.mItem.get();
+    return item ? FurnaceBlockActor::getItemBurnDuration(*item, 200.f) : 0.f;
+#else
+    return FurnaceBlockActor::getBurnDuration(stack, 200.f);
+#endif
+}
+
+bool matchesIngredient(Recipe const& recipe, ItemDescriptor const& ingredient, ItemStack const& stack) {
+#if BR_LL_VERSION >= 2660
+    // Automated crafting has no player or crafting screen.
+    return recipe.itemValidForRecipe(ingredient, stack, nullptr);
+#else
+    return recipe.itemValidForRecipe(ingredient, stack);
 #endif
 }
 

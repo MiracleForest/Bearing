@@ -339,7 +339,7 @@ ia::Result slabUseOn(ia::UseOnContext const& c) {
     if (mergeAt) {
         // vanilla placement rules: no adventure mode, nobody standing in the block
         AABB box{Vec3{float(mergeAt->x), float(mergeAt->y), float(mergeAt->z)}, Vec3{mergeAt->x + 1.0f, mergeAt->y + 1.0f, mergeAt->z + 1.0f}};
-        if (player.getPlayerGameType() == GameType::Adventure || !region.isUnobstructedByEntities(box, nullptr)) mergeAt.reset();
+        if (player.getPlayerGameType() == GameType::Adventure || !game::canPlaceIn(region, box)) mergeAt.reset();
     }
     if (!mergeAt || !mergeSlab(region, *mergeAt)) return ia::Result::Pass;
     if (!player.isCreative()) {

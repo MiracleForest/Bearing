@@ -771,7 +771,7 @@ bool placeLargeWheel(Player& player, ItemStack& held, GlobalPos const& placement
     }
     // BlockItem.place: nobody in the way, and other mods (land claims) may refuse it
     AABB box{Vec3{static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)}, Vec3{at.x + 1.f, at.y + 1.f, at.z + 1.f}};
-    if (!region->isUnobstructedByEntities(box, nullptr)) return false;
+    if (!game::canPlaceIn(*region, box)) return false;
     uchar                               face = static_cast<uchar>(clickedFace);
     ll::event::PlayerPlacingBlockEvent placing(player, bp(at), face);
     ll::event::EventBus::getInstance().publish(placing);

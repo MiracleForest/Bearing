@@ -23,6 +23,7 @@
 #include "feature/common/Recipes.h"
 #include "feature/common/ValueBox.h"
 #include "feature/crafter/Internal.h"
+#include "game/LlCompat.h"
 #include "mod/Log.h"
 
 namespace br::feature::crafter {
@@ -89,7 +90,7 @@ std::optional<ItemStack> vanillaResult(GridInput const& in) {
                 for (int n = 0; n < std::max<int>(1, ing.mStackSize); ++n) ings.push_back(&ing);
             }
             ok = cr::matchShapeless(static_cast<int>(ings.size()), in.matrix, [&](int ing, int cell) {
-                return r.itemValidForRecipe(*ings[static_cast<std::size_t>(ing)], in.stacks[static_cast<std::size_t>(cell)]);
+                return game::matchesIngredient(r, *ings[static_cast<std::size_t>(ing)], in.stacks[static_cast<std::size_t>(cell)]);
             });
         } else {
             int w = r.mWidth, h = r.mHeight;
@@ -100,7 +101,7 @@ std::optional<ItemStack> vanillaResult(GridInput const& in) {
             for (int y = 0; y < h; ++y)
                 for (int x = 0; x < w; ++x) p.cells.push_back(ingredientEmpty(r.getIngredient(x, y)) ? -1 : y * w + x);
             ok = cr::matchShaped(p, in.matrix, true, [&](int ing, int cell) {
-                return r.itemValidForRecipe(r.getIngredient(ing % w, ing / w), in.stacks[static_cast<std::size_t>(cell)]);
+                return game::matchesIngredient(r, r.getIngredient(ing % w, ing / w), in.stacks[static_cast<std::size_t>(cell)]);
             });
         }
         if (!ok) return false;
@@ -237,7 +238,7 @@ std::vector<sawrecipes::Option> sawrecipes::forInput(GlobalPos const& pos, ItemS
             auto const& results = r.getResultItems();
             if (results.empty()) return false;
             auto const& ings = r.mMyIngredients.get();
-            if (ings.empty() || !r.itemValidForRecipe(ings.front(), input)) return false;
+            if (ings.empty() || !game::matchesIngredient(r, ings.front(), input)) return false;
             auto result = toStack(results.front());
             if (ci::isEmpty(result)) return false;
             Option o;

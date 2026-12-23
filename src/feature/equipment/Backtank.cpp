@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <memory>
 
 #include "ll/api/memory/Hook.h"
 #include "ll/api/service/Bedrock.h"
@@ -179,7 +180,10 @@ void setModifier(Player& p, Attribute const& attr, char const* uuid, char const*
     if (!inst) return;
     auto id = mce::UUID::fromString(uuid);
     inst->removeModifier(id, m.mContext);
-    if (amount != 0) inst->addModifier(AttributeModifier(id, name, amount, op, AttributeOperands::OperandCurrent, false), m.mContext);
+    if (amount != 0) {
+        auto modifier = std::make_shared<AttributeModifier>(id, name, amount, op, AttributeOperands::OperandCurrent, false);
+        inst->addModifier(modifier, m.mContext);
+    }
 }
 
 /// The ClientEvents#getFogDensity as a fog layer (`assets/pack/rp/fogs/`): the diving helmet

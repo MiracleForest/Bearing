@@ -507,7 +507,12 @@ LL_TYPE_INSTANCE_HOOK(
     auto          r = registry().attack.empty() ? Result::Pass : dispatchAttack(ctx);
     if (r != Result::Pass) {
         ActorHurtResult res{};
+#if BR_LL_VERSION >= 2660
+        // A consumed interaction ran its effects without dealing damage.
+        res.mType = r == Result::Consume ? ActorHurtResult::Type::EffectsOnly : ActorHurtResult::Type::NotHurt;
+#else
         res.mHurtOrDamage         = std::variant<bool, float>(r == Result::Consume);
+#endif
         res.mShouldAllowKnockback = false;
         return res;
     }

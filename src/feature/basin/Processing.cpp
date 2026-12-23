@@ -43,6 +43,7 @@
 #include "feature/common/ValueBox.h"
 #include "feature/kinetics/Kinetics.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/Log.h"
 
@@ -126,7 +127,7 @@ struct Ingredient {
     [[nodiscard]] bool test(ItemStack const& stack) const {
         if (items::isEmpty(stack)) return false;
         if (processing) return cr::matches(*processing, stack);
-        return recipe->itemValidForRecipe(*crafting, stack);
+        return game::matchesIngredient(*recipe, *crafting, stack);
     }
 };
 

@@ -30,6 +30,7 @@
 #include "feature/itemrender/DisplayItems.h"
 #include "feature/schematics/Schematics.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/I18n.h"
 #include "mod/Log.h"
 
@@ -140,7 +141,7 @@ bool ingredientMatches(Recipe const& r, RecipeIngredient const& ing, ItemStack c
     bool ingEmpty = ing.isNull();
     if (items::isEmpty(s)) return ingEmpty;
     if (ingEmpty) return false;
-    return r.itemValidForRecipe(ing, s);
+    return game::matchesIngredient(r, ing, s);
 }
 
 std::optional<Match> findRecipe(std::array<ItemStack, 9> const& grid) {
