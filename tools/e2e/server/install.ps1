@@ -18,11 +18,12 @@
   pwsh tools/e2e/server/install.ps1 -Force     # reinstall
 #>
 param(
-    [string]$Version = '26.51.7',
+    [string]$Version,
     [switch]$Force
 )
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/../common/common.ps1"
+if (-not $Version) { $Version = $script:LLVersion }
 
 $home_ = Get-E2EHome
 $base  = Join-Path $home_ 'bds-base'
@@ -60,7 +61,7 @@ try {
     } finally { Pop-Location }
 
     if (-not (Test-Path (Join-Path $tmp 'bedrock_server_mod.exe'))) { throw "lip finished but bedrock_server_mod.exe is missing in $tmp" }
-    # Mods live in plugins\ on LeviLamina 26.x servers (PreLoaderConfig modsPath); older ones use mods\.
+    # 26.51 uses plugins\, 26.60 uses mods\. Get-ModsDirName checks the installed layout.
     if (-not (Test-Path (Join-Path $tmp 'plugins\LeviLamina')) -and -not (Test-Path (Join-Path $tmp 'mods\LeviLamina'))) {
         throw "LeviLamina was not installed into $tmp"
     }

@@ -4,7 +4,7 @@ There are two harnesses, one per LeviLamina platform. Both run the real game bin
 
 | | Server (`tools/e2e/server`) | Client (`tools/e2e/client`) |
 |---|---|---|
-| Runs | Bedrock Dedicated Server + LeviLamina 26.51.7 (`bedrock_server_mod.exe`) | Minecraft 1.26.51 through LeviLauncher (instance `1.26.51.01`) |
+| Runs | BDS + LeviLamina 26.60.14 or 26.51.7 (`bedrock_server_mod.exe`) | Minecraft 1.26.60 or 1.26.51 through LeviLauncher |
 | Mod taken from | `bin/server/Bearing` | `bin/client/Bearing` |
 | Driven by | console stdin/stdout | **headless input** through the BeDD mod's pipe (game in the background, your mouse/keyboard untouched; `-Foreground` = real `SendInput`) and window screenshots |
 | Parallel runs | yes: 3 slots, so 3 runs at a time (more runs wait) | opt-in game-instance slots (`-Slot` / `$env:LEVI_E2E_SLOTS`, see below); default one game (slot 1, lock shared with BEI and BeetrootSkin) |
@@ -12,6 +12,12 @@ There are two harnesses, one per LeviLamina platform. Both run the real game bin
 | Output | `server/out/<scenario>/` `server.log`, `selftest.json` | `client/out/<scenario>/` `*.png`, `client.log`, `selftest.json` |
 
 Prefer the **server** harness for logic: it is fast, headless and parallel, and the selftests can spawn SimulatedPlayers there. Use the **client** for UI, rendering and anything that needs a real player. Both exit `0` on pass and `1` on fail.
+
+The default is 1.26.60. For 1.26.51 set `$env:BR_E2E_LL = '26.51.7'` and use `-Build` on
+each side when switching lines (or build both manually with `-LeviLamina 26.51.7`). This selects
+the build, BDS installation and client instance together. Use a matching BeDD build. If you run
+different lines concurrently, give each its own `$env:BR_E2E_HOME` and build directory.
+For compatibility checks, run `kinetics`, `contraption`, `guide` and `full` on both sides.
 
 ```powershell
 pwsh tools/build.ps1 -Target all                                   # or pass -Build below
@@ -85,8 +91,8 @@ the server harness).
 
 ## Prerequisites
 
-- **Server:** [lip](https://github.com/LiteLDev/lip) on `PATH`. The first `run.ps1` calls `server/install.ps1`. It runs `lip install github.com/LiteLDev/LeviLamina@26.51.7` in an empty folder, which brings in BDS 1.26.51, CrashLogger, PreLoader and PeEditor, and installs everything into `%LOCALAPPDATA%\br-e2e\bds-base`. This takes about 1–3 minutes, once per machine. `install.ps1 -Force` reinstalls. Set `$env:BR_E2E_HOME` to use a different folder.
-- **Client:** LeviLauncher at `%USERPROFILE%\Desktop\LeviLauncher.exe` (or `$env:BR_E2E_LAUNCHER`). The instance `%APPDATA%\levilauncher.exe\versions\1.26.51.01` must have been started and signed in by hand once. The screen must stay unlocked. In headless mode (the default) you can keep using the PC during a run; with `-Foreground` no one should use the mouse.
+- **Server:** [lip](https://github.com/LiteLDev/lip) 0.40.0+ on `PATH`. `run.ps1` calls `server/install.ps1` to install the selected LeviLamina version and matching BDS into `%LOCALAPPDATA%\br-e2e\bds-base`. The installation is reused until the version changes. `install.ps1 -Force` reinstalls. Set `$env:BR_E2E_HOME` to use a different folder.
+- **Client:** LeviLauncher at `%USERPROFILE%\Desktop\LeviLauncher.exe` (or `$env:BR_E2E_LAUNCHER`). Start and sign in to the matching instance under `%APPDATA%\levilauncher.exe\versions` by hand once. The harness selects the single numeric instance for the chosen line. Set `$env:BR_E2E_CLIENT_VERSION` to its folder name for a custom name or multiple matches. The screen must stay unlocked. In headless mode (the default) you can keep using the PC during a run; with `-Foreground` no one should use the mouse.
 
 ## What a run does
 
@@ -95,7 +101,7 @@ the server harness).
 2. `install.ps1` (does nothing if already installed).
 3. Takes a free slot.
 4. Syncs the slot from `bds-base` and wipes its world, logs and configs.
-5. Copies the mod to `plugins\Bearing`. LeviLamina 26.x servers load mods from `plugins\`, not `mods\`.
+5. Copies the mod to `mods\Bearing` on 26.60, `plugins\Bearing` on 26.51.
 6. Writes `server.properties` for a fresh world `BR-Test`: FLAT, seed 20260521, survival, peaceful, cheats on, `texturepack-required=true`, content log on the console.
 7. Runs `scenarios/<name>.prelaunch.ps1` if it exists.
 8. Boots the server and waits for `Bearing enabled` and `Server started`.
@@ -119,7 +125,7 @@ The run **fails** if any of these happen:
 3. Remote modes only: starts the BDS host (server harness, scenario `client-host`) **now, with the game lock held**, and waits up to `-HostTimeoutMinutes` (default 15) for it to be ready. A run queued behind the game lock therefore holds no server slot. If the host gets no slot within `-SlotWaitMinutes` (default 3), the run kills it, **gives the game lock back** and queues again 30 s later, so a slot shortage never blocks the shared game; past `-LockTimeoutMinutes` it exits 2 (`NOT RUN`).
 4. Closes a running game.
 5. Deploys the mod to `mods\Bearing`, always as a fresh copy.
-6. Moves every other mod except LeviLamina and CrashLogger (BEI, ...) to `versions\1.26.51.01\mods.br-e2e-aside\`.
+6. Moves every other mod except LeviLamina and CrashLogger (BEI, ...) to `versions\<instance>\mods.br-e2e-aside\`.
 7. Installs the `BR-Test` world (remote modes: adds the server entry instead) with `LastPlayed` set to now, so it is the first world in the list.
 8. Launches the game, waits for `Bearing enabled`, clicks Play and then the first world, and waits for `Player Spawned`. If the game shows "Connection timed out (Kelp)", it retries twice, then restarts the game, up to 3 launches.
 9. Runs the scenario.

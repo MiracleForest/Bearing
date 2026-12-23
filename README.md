@@ -10,21 +10,25 @@ Bearing adds rotational power, gears, machines and moving contraptions to Minecr
 
 ## Install
 
-You need Minecraft Bedrock Edition **1.26.51** for Windows (x64) with LeviLamina **26.51.x** (on a client, installed through [LeviLauncher](https://github.com/LiteLDev/LeviLauncher)).
+Choose the Windows x64 build for your Minecraft version and side. Use [LeviLauncher](https://github.com/LiteLDev/LeviLauncher) for the client. The DLLs are not interchangeable.
 
-With [lip](https://github.com/LiteLDev/lip):
+| Minecraft | LeviLamina build target | Variant | Dedicated server | Client |
+| --- | --- | --- | --- | --- |
+| 1.26.60 | 26.60.14 | `26_60` (default) | `mods/Bearing/` | `mods/Bearing/` |
+| 1.26.51 | 26.51.7 | `26_51` | `plugins/Bearing/` | `mods/Bearing/` |
+
+[lip](https://github.com/LiteLDev/lip) 0.40.0 or later selects the side automatically:
 
 ```sh
-lip install github.com/MiracleForest/Bearing      # dedicated server
-lip install github.com/MiracleForest/Bearing#client  # client
+lip install github.com/MiracleForest/Bearing         # 1.26.60
+lip install github.com/MiracleForest/Bearing#26_51   # 1.26.51
 ```
 
-Or download the zip from the [latest release](https://github.com/MiracleForest/Bearing/releases/latest) and extract it next to `LeviLamina/`:
-
-| Where | Zip | Folder |
-| --- | --- | --- |
-| Dedicated server | `bearing-server-windows-x64.zip` | `plugins/Bearing/` |
-| Client (LeviLauncher) | `bearing-client-windows-x64.zip` | `mods/Bearing/` |
+For a manual install, download `bearing-<server|client>-win-x64-ll<26.60|26.51>.zip` from the
+[releases](https://github.com/MiracleForest/Bearing/releases) and extract **into** the folder in
+the table. `manifest.json`, `Bearing.dll` and `guide/` should sit directly inside `Bearing/`.
+When upgrading a 1.26.51 server, back up your world and copy `plugins/Bearing/config/` to
+`mods/Bearing/config/`. Install the new server build; do not reuse the old DLL.
 
 ## Commands
 

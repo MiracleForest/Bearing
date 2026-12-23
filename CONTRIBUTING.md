@@ -26,7 +26,7 @@ See [Development](#development) below. [AGENTS.md](AGENTS.md) is the developer g
 5. Logic in `src/core` must stay free of game headers and come with unit tests in `tests/`:
    `xmake build -y br-tests; xmake run br-tests`.
 6. Gameplay changes come with selftests (`BR_REGISTER_SELFTEST`) and an end-to-end scenario in [tools/e2e](tools/e2e/README.md). Run the relevant scenarios, and `tools/e2e/server/run.ps1 -Scenario full` for anything that touches shared code.
-7. Both platforms must build: `pwsh tools/build.ps1 -Target all -Tests`. CI must pass before a pull request is merged.
+7. Both platforms must build on both supported lines (commands below). CI must pass before a pull request is merged.
 8. Code adapted from third-party sources must come only from the sources and versions listed in [NOTICE](NOTICE) and keep that attribution; keep `LICENSES/` current. The assets of those projects (textures, models, sounds and all language text, including scene text and translations) are All Rights Reserved: never copy or closely paraphrase them, write original text.
 
 Commit messages use the imperative mood ("Add the biome search cooldown", not "Added …"). Update [CHANGELOG.md](CHANGELOG.md) under *Unreleased* for user-visible changes.
@@ -39,11 +39,20 @@ You need Windows x64, [xmake](https://xmake.io), Visual Studio Build Tools with 
 
 ```powershell
 git config --global core.longpaths true
-pwsh tools/build.ps1 -Target all -Tests     # bin/server/Bearing/ and bin/client/Bearing/, plus unit tests
-pwsh tools/build.ps1 -Target client         # one platform only
+pwsh tools/build.ps1 -Target all -Tests                         # 1.26.60 (LeviLamina 26.60.14)
+pwsh tools/build.ps1 -Target all -Tests -LeviLamina 26.51.7    # 1.26.51
+pwsh tools/build.ps1 -Target client                             # one side only
 ```
 
-One code base builds both the dedicated-server mod and the client mod (`--target_type=server|client`). The mod version comes from the latest `v*` git tag.
+The script selects `locks/26_60.lock` or `locks/26_51.lock` as the local `xmake-requires.lock`
+and configures `--target_type=server|client` and `--levilamina=<version>`. Each lock covers both
+sides. Keep the two lines separate when refreshing dependencies. Intermediate directories are
+isolated; `bin/server/Bearing/` and `bin/client/Bearing/` contain the last build of each side.
+The mod version comes from the latest `v*` git tag.
+
+Keep game API differences in `src/game/LlCompat.*` where possible. `BR_LL_VERSION` is `2660`
+or `2651` in the mod. After changing shared game adapters, run the `kinetics`, `contraption` and
+`guide` scenarios on both sides and the server `full` scenario on each line.
 
 ### Tests
 
@@ -63,12 +72,12 @@ One code base builds both the dedicated-server mod and the client mod (`--target
 
 ## Releasing (maintainers)
 
-1. In [CHANGELOG.md](CHANGELOG.md), move the *Unreleased* entries under a new `## [x.y.z] - YYYY-MM-DD` section and update the links at the bottom. Set `version` in [tooth.json](tooth.json) to `x.y.z`.
+1. In [CHANGELOG.md](CHANGELOG.md), move the *Unreleased* entries under a new `## [x.y.z] - YYYY-MM-DD` section and update the links at the bottom. Set `version` in [lip.toml](lip.toml) to `x.y.z`.
 2. Merge that into `main`. Then run every server and client e2e scenario against `main`.
 3. Tag the merge commit `vx.y.z` and push the tag. The *Release* workflow:
-   - builds both platforms and runs the unit tests;
-   - checks that the mod manifest and `tooth.json` carry the tag's version;
-   - publishes `bearing-server-windows-x64.zip` and `bearing-client-windows-x64.zip`, with that version's CHANGELOG section as the release notes.
+   - builds both platforms and runs the unit tests for both lines;
+   - checks that the mod manifest and `lip.toml` carry the tag's version;
+   - publishes four `bearing-<server|client>-win-x64-ll<26.60|26.51>.zip` archives with `manifest.json` at the root and the corresponding CHANGELOG section as release notes.
 
 ## License
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Minecraft 1.26.60 support on Windows x64 for BDS and the client (LeviLamina 26.60.14).
+  The default lip variant now targets 1.26.60; use `#26_51` for 1.26.51 (LeviLamina 26.51.7).
+  On 1.26.60 servers install into `mods/Bearing/` instead of `plugins/Bearing/`.
+
 ## [0.1.0] - 2026-11-14
 
 The first release: rotational power, machines and moving contraptions on Bedrock 1.26.51 (LeviLamina 26.51.x), for

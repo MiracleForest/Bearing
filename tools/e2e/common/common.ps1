@@ -2,6 +2,8 @@
 
 $script:E2ERoot  = (Resolve-Path "$PSScriptRoot/..").Path
 $script:RepoRoot = (Resolve-Path "$PSScriptRoot/../../..").Path
+$script:LLVersion = if ($env:BR_E2E_LL) { $env:BR_E2E_LL } else { '26.60.14' }
+if ($script:LLVersion -notin '26.60.14', '26.51.7') { throw 'BR_E2E_LL must be 26.60.14 or 26.51.7' }
 
 # Machine-wide cache/instance root. Override with $env:BR_E2E_HOME (e.g. to put it on another drive).
 # NOTE: when this runs inside a packaged (MSIX) app such as the Claude desktop app, Windows
@@ -220,7 +222,7 @@ function Invoke-ModBuild([ValidateSet('server', 'client')] [string]$Target) {
     $build = Join-Path $script:RepoRoot 'tools/build.ps1'
     if (-not (Test-Path $build)) { throw "tools/build.ps1 not found; build the mod manually" }
     Write-Step "building ($Target)"
-    & pwsh -NoProfile -File $build -Target $Target
+    & pwsh -NoProfile -File $build -Target $Target -LeviLamina $script:LLVersion
     if ($LASTEXITCODE -ne 0) { throw "build failed (exit $LASTEXITCODE)" }
 }
 
