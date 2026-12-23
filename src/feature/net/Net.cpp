@@ -65,6 +65,11 @@ Bedrock::Result<void> readEnvelope(ReadOnlyBinaryStream& s, std::string& channel
 /// Client -> server.
 class BearingC2SPacket : public ll::network::PacketBase<BearingC2SPacket> {
 public:
+#if BR_LL_VERSION >= 2660
+    // Bearing's companion protocol is optional, including on a vanilla server.
+    static constexpr auto Side     = ll::network::PacketSide::Server;
+    static constexpr bool Optional = true;
+#endif
     std::string channel;
     std::string payload;
 
@@ -75,6 +80,10 @@ public:
 /// Server -> client.
 class BearingS2CPacket : public ll::network::PacketBase<BearingS2CPacket> {
 public:
+#if BR_LL_VERSION >= 2660
+    static constexpr auto Side     = ll::network::PacketSide::Client;
+    static constexpr bool Optional = true;
+#endif
     std::string channel;
     std::string payload;
 
@@ -145,7 +154,17 @@ void handleHello(Player& player, Json const& payload) {
 
 class BearingC2SHandler : public ll::network::PacketHandlerBase<BearingC2SHandler, BearingC2SPacket> {
 public:
+#if BR_LL_VERSION >= 2660
+    void handlePacket(
+        NetworkIdentifier const& id,
+        NetEventCallback&        callback,
+        ll::network::PacketSide  side,
+        BearingC2SPacket const&  packet
+    ) const {
+        if (side != ll::network::PacketSide::Server) return;
+#else
     void handlePacket(NetworkIdentifier const& id, NetEventCallback& callback, BearingC2SPacket const& packet) const {
+#endif
         auto* player = static_cast<ServerNetworkHandler&>(callback)._getServerPlayer(id, packet.mSenderSubId);
         if (!player) return;
         if (!core::common::validChannel(packet.channel)) return;
@@ -266,7 +285,17 @@ void onConnected(std::function<void()> fn) { state().connectedListeners.push_bac
 
 class BearingS2CHandler : public ll::network::PacketHandlerBase<BearingS2CHandler, BearingS2CPacket> {
 public:
+#if BR_LL_VERSION >= 2660
+    void handlePacket(
+        NetworkIdentifier const&,
+        NetEventCallback&,
+        ll::network::PacketSide side,
+        BearingS2CPacket const& packet
+    ) const {
+        if (side != ll::network::PacketSide::Client) return;
+#else
     void handlePacket(NetworkIdentifier const&, NetEventCallback&, BearingS2CPacket const& packet) const {
+#endif
         auto payload = decodePayload(packet.payload);
         if (!payload) return;
         auto& s = client::state();
