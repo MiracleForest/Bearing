@@ -45,6 +45,7 @@
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
 #include "game/WorldDb.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/I18n.h"
 #include "mod/Log.h"
@@ -233,7 +234,7 @@ void destroy(GlobalPos const& pos, bool drop) {
     auto* region = regionOf(pos.dim);
     if (!level || !region || !region->hasChunksAt(bp(pos), 0, false)) return;
     BlockChangeContext ctx{};
-    level->destroyBlock(*region, bp(pos), drop, ctx);
+    game::destroyBlock(*level, *region, bp(pos), drop, ctx);
 }
 
 /// The LargeWaterWheelBlock.tick: fills the 8 cells around the wheel with structure blocks;
@@ -421,7 +422,7 @@ void onTick() {
         auto* b      = blockAt(p);
         auto* region = regionOf(p.dim);
         if (!b || !region || (kindOf(*b) != Kind::Crank && kindOf(*b) != Kind::Valve) || canSurvive(*region, p, *b)) continue;
-        if (auto level = ll::service::getLevel()) level->destroyBlock(*region, bp(p), true, BlockChangeContext{});
+        if (auto level = ll::service::getLevel()) game::destroyBlock(*level, *region, bp(p), true, BlockChangeContext{});
         log().info("{} at {} lost its support and broke", b->getTypeName(), posText(p));
     }
 

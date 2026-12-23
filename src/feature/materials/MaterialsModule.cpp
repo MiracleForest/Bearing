@@ -45,6 +45,7 @@
 #include "feature/common/Items.h"
 #include "game/Blocks.h"
 #include "game/WorldDb.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/Log.h"
 #include "mod/Module.h"
@@ -128,10 +129,10 @@ Block const* defaultBlock(std::string const& id) { return game::blockWith(id); }
 
 bool toolCanHarvest(BlockInfo const& info, ItemStack const& tool) {
     if (info.tool == Tool::Axe) return true; // cardboard: axeOnly, but no requiresCorrectToolForDrops
-    if (tool.isNull() || !tool.hasTag(VanillaItemTags::Pickaxe())) return false;
+    if (tool.isNull() || !game::itemHasTag(tool, VanillaItemTags::Pickaxe())) return false;
     if (info.tier == Tier::Iron) {
-        return tool.hasTag(VanillaItemTags::IronTier()) || tool.hasTag(VanillaItemTags::DiamondTier())
-            || tool.hasTag(VanillaItemTags::NetheriteTier());
+        return game::itemHasTag(tool, VanillaItemTags::IronTier()) || game::itemHasTag(tool, VanillaItemTags::DiamondTier())
+            || game::itemHasTag(tool, VanillaItemTags::NetheriteTier());
     }
     return true;
 }

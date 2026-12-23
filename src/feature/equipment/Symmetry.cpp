@@ -28,6 +28,7 @@
 #include "feature/common/Screens.h"
 #include "feature/equipment/Equipment.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/I18n.h"
 #include "mod/Log.h"
 
@@ -302,7 +303,7 @@ void mirrorPlacement(Player& player, GlobalPos const& pos) {
             if (!player.isCreative()) {
                 if (!replaceableAt(to)) continue;
                 auto const* there = blockAt(to);
-                if (there && !there->isAir() && there->getBlockType().getDestroySpeed() < 0) continue;
+                if (there && !there->isAir() && game::destroySpeed(*there) < 0) continue;
             }
             if (!takeItem(player, item)) continue;
             placeBlock(to, transformed(*placed, mp.transform));
@@ -330,9 +331,9 @@ void mirrorBreak(Player& player, GlobalPos const& pos, std::string const& blockI
             } else {
                 if (there != blockId) continue;
                 auto const* b = blockAt(to);
-                if (!b || b->getBlockType().getDestroySpeed() < 0) continue;
+                if (!b || game::destroySpeed(*b) < 0) continue;
                 BlockChangeContext ctx{};
-                level->destroyBlock(*region, BlockPos{to.x, to.y, to.z}, true, ctx);
+                game::destroyBlock(*level, *region, BlockPos{to.x, to.y, to.z}, true, ctx);
             }
             line(pos.dim, m.x + .5, m.y + .5, m.z + .5, to.x + .5, to.y + .5, to.z + .5);
         }

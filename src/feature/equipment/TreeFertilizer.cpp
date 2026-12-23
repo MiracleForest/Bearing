@@ -44,6 +44,7 @@
 
 #include "feature/equipment/Equipment.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Log.h"
 
 // The base class's chunk access is not exported (MCNAPI); the dream world overrides both, but the
@@ -278,11 +279,11 @@ std::optional<int> growInDream(BlockSource& region, Plan const& plan) {
         if (p.y < region.getMinHeight() || p.y >= region.getMaxHeight() || !region.hasChunksAt(p, 0, false)) continue;
         auto const& target = region.getBlock(p);
         if (&target == block) continue;
-        if (!target.isAir() && target.getBlockType().getDestroySpeed() < 0) continue; // don't replace bedrock
+        if (!target.isAir() && game::destroySpeed(target) < 0) continue; // don't replace bedrock
         // don't replace solid blocks with leaves
         if (!block->_isSolid() && hasCollision(region, p, target)) continue;
         // the grown saplings turn into the tree (no drop); anything else breaks as mined
-        if (!target.isAir() && !cell(p) && level) level->destroyBlock(region, p, true, BlockChangeContext{});
+        if (!target.isAir() && !cell(p) && level) game::destroyBlock(*level, region, p, true, BlockChangeContext{});
         if (game::setBlock(region, p, *block)) ++copied;
     }
     return copied;

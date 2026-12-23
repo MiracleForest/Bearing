@@ -55,6 +55,7 @@
 #include "feature/contraption/Registries.h"
 #include "game/Blocks.h"
 #include "game/WorldDb.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/I18n.h"
 #include "mod/Log.h"
@@ -1223,7 +1224,7 @@ public:
             BlockChangeContext ctx{};
             region->setBlock(bp, *air, kNoUpdates, nullptr, ctx);
         }
-        for (auto const& p : r.blocks) region->updateNeighborsAt(detail::toBlockPos(p));
+        for (auto const& p : r.blocks) game::updateNeighborsAt(*region, detail::toBlockPos(p));
 
         finish(*c);
         auto& ref = *c;
@@ -1310,7 +1311,7 @@ public:
                 // world block is destroyed (dropping, unless noDropWhenContraptionReplaceBlocks)
                 auto const& existing = region->getBlock(bp);
                 if (!existing.isAir()) {
-                    bool unbreakable = existing.getBlockType().getDestroySpeed() < 0;
+                    bool unbreakable = game::destroySpeed(existing) < 0;
                     bool shapeless   = !p.b->collision && detail::collisionOf(*region, p.target).has_value();
                     ok               = !unbreakable && !shapeless;
                     std::string const existingId = existing.getTypeName();
@@ -1327,7 +1328,7 @@ public:
                             container->removeAllItems();
                         }
                         BlockChangeContext destroyCtx{};
-                        level->destroyBlock(*region, bp, shouldDrop, destroyCtx);
+                        game::destroyBlock(*level, *region, bp, shouldDrop, destroyCtx);
                     }
                 }
             }
@@ -1391,7 +1392,7 @@ public:
             placedAt.push_back(p.target);
             ++placed;
         }
-        for (auto const& p : placedAt) region->updateNeighborsAt(detail::toBlockPos(p));
+        for (auto const& p : placedAt) game::updateNeighborsAt(*region, detail::toBlockPos(p));
         for (auto const& g : c.mGlue) {
             addGlue(c.mDim, cc::transformBox(g, [&](cc::Pos const& p) { return c.mTransform.placeBlock(p); }));
         }

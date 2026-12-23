@@ -34,6 +34,7 @@
 #include "feature/equipment/Equipment.h"
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/I18n.h"
 #include "mod/Log.h"
 
@@ -388,7 +389,7 @@ std::vector<ce::IPos> brushPositions(ce::ShaperSettings const& st, int dim, ce::
         positions    = ce::floodFill(st, start, face, [&](ce::IPos const& p) {
             if (replace) {
                 auto const* b = blockAt(gp(dim, p));
-                if (!b || b->getBlockType().getDestroySpeed() < 0) return false;
+                if (!b || game::destroySpeed(*b) < 0) return false;
                 if (!fuzzy && std::string(b->getTypeName()) != targetId) return false;
                 if (replaceable(dim, p)) return false;
                 // (DynamicBrush) the surface brush skips a block covered by a block

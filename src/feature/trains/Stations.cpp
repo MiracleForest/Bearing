@@ -35,6 +35,7 @@
 #include "mod/Log.h"
 #include "mod/Module.h"
 #include "game/WorldDb.h"
+#include "game/LlCompat.h"
 
 namespace br::feature::trains {
 
@@ -312,7 +313,7 @@ std::string useCasingOnTrack(Player* player, GlobalPos const& track, bool hasCas
     if (!region || !game::replaceable(*region, game::blockPos(above))) {
         // The reference design breaks the block above (with drops); unbreakable blocks stop it
         auto const& b = region ? &region->getBlock(game::blockPos(above)) : nullptr;
-        if (!b || b->getBlockType().getDestroySpeed() < 0) return "!";
+        if (!b || game::destroySpeed(*b) < 0) return "!";
         game::clearBlock(*region, game::blockPos(above));
     }
     setBlockAt(above, kSmallBogey, {{kBogeyAxisState, trackAxisOf(*station) == 0 ? 0 : 1}});

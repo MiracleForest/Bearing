@@ -22,6 +22,7 @@
 #include "feature/advancements/Advancements.h"
 #include "feature/contraption/ActorsExt.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 
 namespace br::feature::actors {
 
@@ -125,7 +126,7 @@ Breaker const& breaker() {
             ItemStack tool  = block.getTypeName() == "minecraft:snow_layer" ? makeItem("minecraft:iron_shovel") : ItemStack::EMPTY_ITEM();
             auto      drops = dropsOf(*region, pos, block, tool);
             std::string id  = block.getTypeName();
-            level->destroyBlock(*region, pos, false, BlockChangeContext{});
+            game::destroyBlock(*level, *region, pos, false, BlockChangeContext{});
             for (auto const& s : drops) collectOrDrop(ctx, s);
             logAction("plough broke " + id + " at " + std::to_string(pos.x) + " " + std::to_string(pos.y) + " " + std::to_string(pos.z));
         },

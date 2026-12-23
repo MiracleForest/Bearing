@@ -38,6 +38,7 @@
 #include "feature/materials/Materials.h"
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/Log.h"
 
@@ -153,7 +154,7 @@ bool overActiveBeacon(ItemActor& a) {
 bool absorbable(Block const& b) {
     if (b.isAir() || b.getTypeName() == "minecraft:beacon") return false;
     if (b.getBlockType().getLightEmission(b).mValue == 0) return false;
-    return b.getBlockType().getDestroySpeed() >= 0;
+    return game::destroySpeed(b) >= 0;
 }
 
 /// ChromaticCompoundItem.checkLight, the sight part: the ray from the item hits `target`.

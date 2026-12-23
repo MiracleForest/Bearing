@@ -4,6 +4,7 @@ build/
 build-*/
 build_*/
 .xmake/
+/xmake-requires.lock
 vsxmake*/
 compile_commands.json
 *.obj

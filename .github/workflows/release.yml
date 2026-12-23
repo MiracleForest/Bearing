@@ -14,6 +14,16 @@ jobs:
       fail-fast: true
       matrix:
         target_type: [server, client]
+        # One build per supported LeviLamina line; the lip variant has the same name.
+        variant: ["26_60", "26_51"]
+        include:
+          - variant: "26_60"
+            levilamina: 26.60.14
+            line: "26.60"
+          - variant: "26_51"
+            levilamina: 26.51.7
+            line: "26.51"
+    name: build (${{ matrix.target_type }}, LeviLamina ${{ matrix.levilamina }})
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -26,9 +36,9 @@ jobs:
         with:
           path: |
             ~/AppData/Local/.xmake
-          key: xmake-${{ matrix.target_type }}-${{ hashFiles('xmake.lua', 'xmake-requires.lock') }}
+          key: xmake-${{ matrix.variant }}-${{ matrix.target_type }}-${{ hashFiles('xmake.lua', 'locks/*.lock') }}
           restore-keys: |
-            xmake-${{ matrix.target_type }}-
+            xmake-${{ matrix.variant }}-${{ matrix.target_type }}-
 
       # See build.yml: the action's release lookup fails intermittently.
       - name: Setup LLVM
@@ -46,11 +56,15 @@ jobs:
 
       - run: git config --global core.longpaths true
 
+      - name: Pin the packages of this LeviLamina line
+        shell: pwsh
+        run: Copy-Item locks/${{ matrix.variant }}.lock xmake-requires.lock
+
       - run: xmake repo -u
 
       - name: Build
         shell: pwsh
-        run: pwsh tools/build.ps1 -Target ${{ matrix.target_type }}
+        run: pwsh tools/build.ps1 -Target ${{ matrix.target_type }} -LeviLamina ${{ matrix.levilamina }}
 
       - name: Unit tests
         if: matrix.target_type == 'server'
@@ -58,14 +72,14 @@ jobs:
           xmake build -y br-tests
           xmake run br-tests
 
-      - name: Check version
+      - name: Check versions
         shell: pwsh
         run: |
           $expected = "${{ github.ref_name }}".TrimStart('v')
           $actual = (Get-Content bin/${{ matrix.target_type }}/Bearing/manifest.json | ConvertFrom-Json).version
           if ($actual -ne $expected) { throw "manifest version $actual does not match tag $expected" }
-          $tooth = (Get-Content tooth.json | ConvertFrom-Json).version
-          if ($tooth -ne $expected) { throw "tooth.json version $tooth does not match tag $expected" }
+          $declared = (Select-String -Path lip.toml -Pattern '^version = "(.+)"$' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ($declared -ne $expected) { throw "lip.toml version $declared does not match tag $expected" }
 
       - name: Package
         shell: pwsh
@@ -73,12 +87,20 @@ jobs:
           $dir = "bin/${{ matrix.target_type }}/Bearing"
           Copy-Item COPYING, COPYING.LESSER, NOTICE, README.md -Destination $dir
           Copy-Item LICENSES -Destination $dir -Recurse -Force
-          Compress-Archive -Path $dir -DestinationPath bearing-${{ matrix.target_type }}-windows-x64.zip
+          # lip's mcmod asset wants manifest.json at the root of the ZIP, with '/' separators.
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            (Resolve-Path $dir).Path,
+            (Join-Path (Get-Location) "bearing-${{ matrix.target_type }}-win-x64-ll${{ matrix.line }}.zip"),
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $false
+          )
 
       - uses: actions/upload-artifact@v7
         with:
-          name: bearing-${{ matrix.target_type }}-windows-x64
-          path: bearing-${{ matrix.target_type }}-windows-x64.zip
+          name: zip-${{ matrix.target_type }}-${{ matrix.variant }}
+          path: bearing-${{ matrix.target_type }}-win-x64-ll${{ matrix.line }}.zip
+          if-no-files-found: error
 
   release:
     needs: build
@@ -89,6 +111,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
+          pattern: zip-*
           merge-multiple: true
 
       - name: Release notes
@@ -105,5 +128,10 @@ jobs:
 
       - uses: softprops/action-gh-release@v3
         with:
-          files: dist/*.zip
+          files: |
+            dist/bearing-server-win-x64-ll26.60.zip
+            dist/bearing-client-win-x64-ll26.60.zip
+            dist/bearing-server-win-x64-ll26.51.zip
+            dist/bearing-client-win-x64-ll26.51.zip
+          fail_on_unmatched_files: true
           body_path: RELEASE_NOTES.md

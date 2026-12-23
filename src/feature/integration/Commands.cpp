@@ -51,6 +51,7 @@
 #include "feature/common/BlockData.h"
 #include "feature/contraption/Contraption.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Commands.h"
 #include "mod/Config.h"
 #include "mod/I18n.h"
@@ -217,7 +218,7 @@ int cloneBlocks(BlockSource& region, int dim, Area const& src, BlockPos const& d
         }
         if (s->data) bd::put(GP{dim, s->target.x, s->target.y, s->target.z}, *s->data);
     }
-    for (auto it = all.rbegin(); it != all.rend(); ++it) region.updateNeighborsAt((*it)->target);
+    for (auto it = all.rbegin(); it != all.rend(); ++it) game::updateNeighborsAt(region, (*it)->target);
     return pastes;
 }
 

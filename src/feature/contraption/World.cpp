@@ -36,6 +36,7 @@
 #include "feature/common/Redstone.h"
 #include "feature/contraption/Internal.h"
 #include "feature/contraption/Registries.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 
 namespace br::feature::contraption::detail {
@@ -339,7 +340,7 @@ cc::BlockInfo describe(BlockSource& region, int /*dim*/, cc::Pos const& p) {
 
     // movementAllowed
     if (info.chassis == cc::ChassisKind::None) {
-        if (block.getBlockType().getDestroySpeed() < 0) info.movable = false;
+        if (game::destroySpeed(block) < 0) info.movable = false;
         if (std::find(cfg.unmovableBlocks.begin(), cfg.unmovableBlocks.end(), info.id) != cfg.unmovableBlocks.end()) {
             info.movable = false;
         }

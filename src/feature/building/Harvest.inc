@@ -36,6 +36,7 @@
 #include "feature/common/Interactions.h"
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Module.h"
 
 namespace br::feature::building {
@@ -45,8 +46,8 @@ namespace ia = common::interactions;
 
 bool isCopycat(Info const& i) { return i.kind == Kind::CopycatPanel || i.kind == Kind::CopycatStep; }
 
-bool isPickaxe(ItemStack const& t) { return !t.isNull() && t.hasTag(VanillaItemTags::Pickaxe()); }
-bool isAxe(ItemStack const& t) { return !t.isNull() && t.hasTag(VanillaItemTags::Hatchet()); }
+bool isPickaxe(ItemStack const& t) { return !t.isNull() && game::itemHasTag(t, VanillaItemTags::Pickaxe()); }
+bool isAxe(ItemStack const& t) { return !t.isNull() && game::itemHasTag(t, VanillaItemTags::Hatchet()); }
 
 /// The copycat materials of the blocks players are breaking this tick (the material is gone from
 /// BlockData once the drops are spawned).
@@ -93,8 +94,8 @@ bool toolHarvests(HarvestNeed need, ItemStack const& tool) {
     case HarvestNeed::AxeOrPickaxe: return isPickaxe(tool) || isAxe(tool);
     case HarvestNeed::StonePickaxe:
         return isPickaxe(tool)
-            && (tool.hasTag(VanillaItemTags::StoneTier()) || tool.hasTag(VanillaItemTags::IronTier()) || tool.hasTag(VanillaItemTags::DiamondTier())
-                || tool.hasTag(VanillaItemTags::NetheriteTier()) || tool.hasTag(VanillaItemTags::CopperTier()));
+            && (game::itemHasTag(tool, VanillaItemTags::StoneTier()) || game::itemHasTag(tool, VanillaItemTags::IronTier()) || game::itemHasTag(tool, VanillaItemTags::DiamondTier())
+                || game::itemHasTag(tool, VanillaItemTags::NetheriteTier()) || game::itemHasTag(tool, VanillaItemTags::CopperTier()));
     }
     return true;
 }

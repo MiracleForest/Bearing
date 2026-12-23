@@ -18,6 +18,7 @@
 #include "feature/contraption/PistonsExt.h"
 #include "feature/pistons/Pistons.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 
 namespace br::feature::pistons {
 
@@ -128,12 +129,12 @@ void destroyAt(GlobalPos const& p, bool drop) {
     auto  level = ll::service::getLevel();
     if (!r || !level || !r->hasChunksAt(bp(p), 0, false)) return;
     BlockChangeContext ctx{};
-    level->destroyBlock(*r, bp(p), drop, ctx);
+    game::destroyBlock(*level, *r, bp(p), drop, ctx);
 }
 
 float destroySpeedAt(GlobalPos const& p) {
     auto const* b = blockAt(p);
-    return b ? b->getBlockType().getDestroySpeed() : -1.f;
+    return b ? game::destroySpeed(*b) : -1.f;
 }
 
 bool replaceableAt(GlobalPos const& p) {

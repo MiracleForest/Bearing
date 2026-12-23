@@ -38,6 +38,7 @@
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
 #include "game/WorldDb.h"
+#include "game/LlCompat.h"
 #include "mod/Log.h"
 #include "mod/Module.h"
 
@@ -110,7 +111,7 @@ void checkSupportAround(BlockSource& region, BlockPos const& changed) {
         if (supported(region, at, d)) continue;
         auto level = ll::service::getLevel();
         if (!level) return;
-        level->destroyBlock(region, at, true, BlockChangeContext{});
+        game::destroyBlock(*level, region, at, true, BlockChangeContext{});
         logAction(id + " at " + std::to_string(at.x) + " " + std::to_string(at.y) + " " + std::to_string(at.z) + " dropped: its support is gone");
     }
 }

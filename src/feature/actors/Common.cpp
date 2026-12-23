@@ -41,6 +41,7 @@
 #include "feature/common/Items.h"
 #include "feature/contraption/ActorsExt.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/Log.h"
 
@@ -286,7 +287,7 @@ bool isLiquid(std::string const& id) {
 bool isBreakable(Block const& block) {
     if (block.isAir()) return false;
     if (isLiquid(block.getTypeName())) return false;
-    return block.getBlockType().getDestroySpeed() >= 0;
+    return game::destroySpeed(block) >= 0;
 }
 
 bool hasCollision(BlockSource& region, BlockPos const& pos) {
@@ -301,7 +302,7 @@ void destroyAndCollect(con::MovingBlockContext& ctx, Block const& block, BlockPo
     auto  level  = ll::service::getLevel();
     if (!region || !level) return;
     auto drops = dropsOf(*region, pos, block, ItemStack::EMPTY_ITEM());
-    level->destroyBlock(*region, pos, false, BlockChangeContext{});
+    game::destroyBlock(*level, *region, pos, false, BlockChangeContext{});
     for (auto const& s : drops) collectOrDrop(ctx, s);
 }
 
@@ -357,7 +358,7 @@ void tickBreaking(con::MovingBlockContext& ctx, Breaker const& b) {
         return;
     }
     float speed    = b.speed(ctx);
-    float hardness = block.getBlockType().getDestroySpeed();
+    float hardness = game::destroySpeed(block);
     int   progress = ctx.data.value("Progress", 0);
     int   step     = hardness <= 0 ? 10 - progress : std::clamp(static_cast<int>(speed / hardness), 1, 10 - progress);
     progress += step;

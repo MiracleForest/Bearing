@@ -31,6 +31,7 @@
 #include "feature/common/FluidRegistry.h"
 #include "feature/pipes/OpenEnds.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/Log.h"
 
@@ -311,7 +312,7 @@ void flowCollision(BlockSource& region, BlockPos const& pos, cp::Fluid const& a,
     }
     if (auto level = ll::service::getLevel()) {
         BlockChangeContext ctx{};
-        level->destroyBlock(region, pos, true, ctx);
+        game::destroyBlock(*level, region, pos, true, ctx);
     }
     if (!result.empty()) setId(region, pos, result);
     log().info("pipes: {} and {} met in the pipe at {} {} {}", a.id, b.id, pos.x, pos.y, pos.z);

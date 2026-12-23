@@ -39,6 +39,7 @@
 #include "feature/crafter/Internal.h"
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 
 namespace br::feature::crafter {
@@ -156,7 +157,7 @@ Actor* dropItem(int dim, double x, double y, double z, ItemStack const& stack, s
     return actor;
 }
 
-float hardness(Block const& block) { return block.getBlockType().getDestroySpeed(); }
+float hardness(Block const& block) { return game::destroySpeed(block); }
 
 namespace {
 bool isLiquidId(std::string_view id) {
@@ -252,7 +253,7 @@ std::vector<ItemStack> destroyBlock(GlobalPos const& pos, bool collect, float /*
         for (auto* a : region->getEntities(area, 0.0f, ActorType::ItemEntity)) before.insert(a);
     }
     BlockChangeContext ctx{};
-    level->destroyBlock(*region, bp, true, ctx);
+    game::destroyBlock(*level, *region, bp, true, ctx);
     if (!collect) return drops;
     // the vanilla drops were spawned as item entities right now: take them back
     for (auto* a : region->getEntities(area, 0.0f, ActorType::ItemEntity)) {

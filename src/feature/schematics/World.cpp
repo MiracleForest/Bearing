@@ -43,6 +43,7 @@
 #include "feature/common/Items.h"
 #include "feature/schematics/Schematics.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/I18n.h"
 
@@ -109,7 +110,7 @@ void destroyAt(GlobalPos const& p, bool drop) {
     auto level = ll::service::getLevel();
     if (!level || !loaded(p)) return;
     BlockChangeContext ctx{};
-    level->destroyBlock(*regionOf(p.dim), bp(p), drop, ctx);
+    game::destroyBlock(*level, *regionOf(p.dim), bp(p), drop, ctx);
 }
 
 bool solid(Block const& block) { return !block.isAir() && block.mCachedComponentData->mIsSolid; }
@@ -123,7 +124,7 @@ bool unbreakable(Block const& block) {
     if (block.isAir()) return false;
     std::string const& n = block.getTypeName();
     if (n.find("water") != std::string::npos || n.find("lava") != std::string::npos) return false;
-    return block.getBlockType().getDestroySpeed() < 0;
+    return game::destroySpeed(block) < 0;
 }
 
 bool replaceable(GlobalPos const& p) {
