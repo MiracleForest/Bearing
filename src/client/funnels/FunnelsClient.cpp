@@ -66,6 +66,7 @@
 #include "mc/world/level/block/actor/BlockActorRendererId.h"
 
 #include "client/Client.h"
+#include "client/render/TexturedQuad.h"
 #include "core/kinetics/RotorModel.h"
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
@@ -201,8 +202,8 @@ mce::Mesh* meshFor(Tessellator& tess, std::string const& geo, std::vector<std::s
             auto b = g->second.bones.find(bone);
             if (b == g->second.bones.end()) continue;
             for (auto const& q : b->second) {
-                tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-                tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+                render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+                render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
                 ++quads;
             }
         }

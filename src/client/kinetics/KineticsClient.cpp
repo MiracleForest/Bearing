@@ -75,6 +75,7 @@
 
 #include "client/Client.h"
 #include "client/kinetics/KineticsClient.h"
+#include "client/render/TexturedQuad.h"
 #include "core/kinetics/Feedback.h"
 #include "core/kinetics/RotorModel.h"
 #include "core/kinetics/Solver.h"
@@ -216,8 +217,8 @@ mce::Mesh* rotorMesh(Tessellator& tess, KineticSpec const& spec, std::string con
     tess.color(colour[0], colour[1], colour[2], 1.f);
     for (auto const& q : b->second) {
         // both windings: the part is seen from every side while it turns
-        tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-        tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+        render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+        render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
     }
     slot = std::make_unique<mce::Mesh>(
         tess.end(Tessellator::UploadMode::Buffered, "bearing_rotor", SupplementaryFieldAutoGenerationMode::None)

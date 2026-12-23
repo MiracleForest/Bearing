@@ -70,6 +70,7 @@
 
 #include "client/Client.h"
 #include "client/render/WorldItems.h"
+#include "client/render/TexturedQuad.h"
 #include "core/basin/BasinLogic.h"
 #include "core/kinetics/RotorModel.h"
 #include "feature/common/Items.h"
@@ -172,8 +173,8 @@ mce::Mesh* boneMesh(Tessellator& tess, std::string const& model, std::string con
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, 1.f);
     for (auto const& q : b->second) {
-        tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-        tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+        render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+        render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
     }
     slot = std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_basin", SupplementaryFieldAutoGenerationMode::None));
     return slot.get();
@@ -191,8 +192,8 @@ mce::Mesh* fluidMesh(Tessellator& tess, std::string const& texture) {
     float v0 = tex._v0 + (tex._v1 - tex._v0) * a, v1 = tex._v0 + (tex._v1 - tex._v0) * b;
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, 1.f);
-    tess.simpleQuad(Vec3{a, 0, a}, Vec2{u0, v0}, Vec3{a, 0, b}, Vec2{u0, v1}, Vec3{b, 0, b}, Vec2{u1, v1}, Vec3{b, 0, a}, Vec2{u1, v0});
-    tess.simpleQuad(Vec3{b, 0, a}, Vec2{u1, v0}, Vec3{b, 0, b}, Vec2{u1, v1}, Vec3{a, 0, b}, Vec2{u0, v1}, Vec3{a, 0, a}, Vec2{u0, v0});
+    render::texturedQuad(tess, Vec3{a, 0, a}, Vec2{u0, v0}, Vec3{a, 0, b}, Vec2{u0, v1}, Vec3{b, 0, b}, Vec2{u1, v1}, Vec3{b, 0, a}, Vec2{u1, v0});
+    render::texturedQuad(tess, Vec3{b, 0, a}, Vec2{u1, v0}, Vec3{b, 0, b}, Vec2{u1, v1}, Vec3{a, 0, b}, Vec2{u0, v1}, Vec3{a, 0, a}, Vec2{u0, v0});
     slot = std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_basin_fluid", SupplementaryFieldAutoGenerationMode::None));
     return slot.get();
 }

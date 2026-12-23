@@ -72,6 +72,7 @@
 #include "mc/world/level/block/actor/BlockActorRendererId.h"
 
 #include "client/Client.h"
+#include "client/render/TexturedQuad.h"
 #include "core/kinetics/RotorModel.h"
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
@@ -190,8 +191,8 @@ mce::Mesh* cubeMesh(Tessellator& tess, int slot) {
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, 1.f);
     auto quad = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
-        tess.simpleQuad(a, Vec2{u0, v0}, b, Vec2{u0, v1}, c, Vec2{u1, v1}, d, Vec2{u1, v0});
-        tess.simpleQuad(d, Vec2{u1, v0}, c, Vec2{u1, v1}, b, Vec2{u0, v1}, a, Vec2{u0, v0});
+        render::texturedQuad(tess, a, Vec2{u0, v0}, b, Vec2{u0, v1}, c, Vec2{u1, v1}, d, Vec2{u1, v0});
+        render::texturedQuad(tess, d, Vec2{u1, v0}, c, Vec2{u1, v1}, b, Vec2{u0, v1}, a, Vec2{u0, v0});
     };
     quad({0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}); // up
     quad({0, 0, 0}, {1, 0, 0}, {1, 0, 1}, {0, 0, 1}); // down
@@ -297,8 +298,8 @@ mce::Mesh* handleMesh(Tessellator& tess, std::string const& bone) {
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, 1.f);
     for (auto const& q : b->second) {
-        tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-        tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+        render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+        render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
     }
     slot = std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_valve_handle", SupplementaryFieldAutoGenerationMode::None));
     return slot.get();

@@ -210,7 +210,7 @@ LL_TYPE_INSTANCE_HOOK(
         for (auto const& entry : mEntries.get()) {
             if (!entry || entry->getEntryType() != LootPoolEntry::EntryType::LootItem) continue;
             auto const& loot = static_cast<LootItem const&>(*entry);
-            if (loot.mItem.get() != stack.mItem.get()) continue;
+            if (loot.mItem != stack.mItem.get()) continue;
             bool boosted = false;
             for (auto const& fn : loot.mFunctions.get()) {
                 if (fn && boostLooting(*fn, stack, random, context)) {
