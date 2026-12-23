@@ -47,7 +47,7 @@ namespace ia = common::interactions;
 bool isCopycat(Info const& i) { return i.kind == Kind::CopycatPanel || i.kind == Kind::CopycatStep; }
 
 bool isPickaxe(ItemStack const& t) { return !t.isNull() && game::itemHasTag(t, VanillaItemTags::Pickaxe()); }
-bool isAxe(ItemStack const& t) { return !t.isNull() && game::itemHasTag(t, VanillaItemTags::Hatchet()); }
+bool isAxe(ItemStack const& t) { return !t.isNull() && game::itemHasTag(t, game::ToolTag::Hatchet); }
 
 /// The copycat materials of the blocks players are breaking this tick (the material is gone from
 /// BlockData once the drops are spawned).
@@ -94,8 +94,8 @@ bool toolHarvests(HarvestNeed need, ItemStack const& tool) {
     case HarvestNeed::AxeOrPickaxe: return isPickaxe(tool) || isAxe(tool);
     case HarvestNeed::StonePickaxe:
         return isPickaxe(tool)
-            && (game::itemHasTag(tool, VanillaItemTags::StoneTier()) || game::itemHasTag(tool, VanillaItemTags::IronTier()) || game::itemHasTag(tool, VanillaItemTags::DiamondTier())
-                || game::itemHasTag(tool, VanillaItemTags::NetheriteTier()) || game::itemHasTag(tool, VanillaItemTags::CopperTier()));
+            && (game::itemHasTag(tool, game::ToolTag::StoneTier) || game::itemHasTag(tool, game::ToolTag::IronTier) || game::itemHasTag(tool, game::ToolTag::DiamondTier)
+                || game::itemHasTag(tool, game::ToolTag::NetheriteTier) || game::itemHasTag(tool, game::ToolTag::CopperTier));
     }
     return true;
 }
@@ -142,6 +142,11 @@ namespace {
 /// progress of a copycat the player is mining (GameMode's destroy position) is the material's.
 /// Only for players with the client mod (it mines at the same speed): a vanilla client predicts
 /// the copycat's own speed.
+#if BR_LL_VERSION >= 2660
+Block const* copycatMaterialMined(Player& player, Block const& block) {
+    auto const* info = bld::infoOf(block);
+    if (!info || (info->kind != bld::Kind::CopycatPanel && info->kind != bld::Kind::CopycatStep)) return nullptr;
+#else
 Block const* copycatMaterialMined(PlayerDestroy::DestroyProgressContext const& ctx) {
     auto const& block = static_cast<Block const&>(ctx.block);
     auto const* info  = bld::infoOf(block);
@@ -149,6 +154,7 @@ Block const* copycatMaterialMined(PlayerDestroy::DestroyProgressContext const& c
     auto* actor = Actor::tryGetFromEntity(const_cast<EntityContext&>(static_cast<EntityContext const&>(ctx.provider)), false);
     if (!actor || !actor->isPlayer()) return nullptr;
     auto& player = static_cast<Player&>(*actor);
+#endif
     auto* gameMode = player.mGameMode.get();
     if (!gameMode) return nullptr;
     BlockPos p = gameMode->mDestroyBlockPos;
@@ -165,6 +171,15 @@ Block const* copycatMaterialMined(PlayerDestroy::DestroyProgressContext const& c
     return bld::copycatMaterialBlock(at);
 }
 
+#if BR_LL_VERSION >= 2660
+} // namespace
+
+LL_TYPE_INSTANCE_HOOK(BuildingCopycatProgressHook, ll::memory::HookPriority::Normal, Player,
+                      &Player::getDestroyProgress, float, Block const& block) {
+    auto const* material = copycatMaterialMined(*this, block);
+    return origin(material ? *material : block);
+}
+#else
 float withMaterial(PlayerDestroy::DestroyProgressContext& ctx, Block const& material, float (*fn)(PlayerDestroy::DestroyProgressContext&)) {
     // the context holds the block by reference: the same context with the material in its place
     alignas(PlayerDestroy::DestroyProgressContext) std::byte copy[sizeof(PlayerDestroy::DestroyProgressContext)];
@@ -186,6 +201,7 @@ LL_STATIC_HOOK(BuildingCopycatProgressHook, ll::memory::HookPriority::Normal, &P
     if (auto const* m = copycatMaterialMined(ctx)) return withMaterial(ctx, *m, [](PlayerDestroy::DestroyProgressContext& c) { return origin(c); });
     return origin(ctx);
 }
+#endif
 
 namespace br::feature::building {
 namespace {
@@ -194,7 +210,9 @@ class HarvestModule {
 public:
     void install() {
         BuildingHarvestHook::hook();
+#if BR_LL_VERSION < 2660
         BuildingCopycatSpeedHook::hook();
+#endif
         BuildingCopycatProgressHook::hook();
         for (auto const* id : {"bearing:copycat_panel", "bearing:copycat_step"}) {
             mIds.push_back(ia::onDestroy({std::string(id)}, [](ia::DestroyContext const& c) {
@@ -209,7 +227,9 @@ public:
         for (auto id : mIds) ia::remove(id);
         mIds.clear();
         BuildingCopycatProgressHook::unhook();
+#if BR_LL_VERSION < 2660
         BuildingCopycatSpeedHook::unhook();
+#endif
         BuildingHarvestHook::unhook();
     }
 

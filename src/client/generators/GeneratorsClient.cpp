@@ -42,8 +42,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -393,36 +392,20 @@ void onSync(ks::Batch const* batch) {
 } // namespace
 
 // Chunk meshes: remember where handles are; hide the cells of large water wheels.
-LL_STATIC_HOOK(
-    GeneratorsExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
-    if (visualReference == ClientBlockPipeline::VisualReference::Block) {
+static br::client::render::WorldBlockRegistration const GeneratorsExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
+    {
         auto info = infoOf(block);
         if (info.kind == Kind::Structure && info.hidden) {
-            return origin(*info.hidden, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
+            return info.hidden;
         }
         if (info.kind == Kind::Crank || info.kind == Kind::Valve) {
-            BlockPos const& rel = iterData.relativePos;
             auto&           s   = state();
             std::lock_guard lock(s.mutex);
-            s.tracked.insert(BlockPos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z});
+            s.tracked.insert(at);
         }
     }
-    return origin(block, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
-}
+    return &block;
+}};
 
 namespace {
 /// The Outliner box of the missing room when a large water wheel can't be placed
@@ -474,7 +457,6 @@ LL_TYPE_INSTANCE_HOOK(
 class GeneratorsClientModule {
 public:
     void install() {
-        GeneratorsExtractHook::hook();
         GeneratorsRenderHook::hook();
         // the kinetic speed sync (companion protocol), as the kinetics renderer receives it
         static bool syncRegistered = false;
@@ -514,7 +496,6 @@ public:
         });
     }
     void uninstall() {
-        GeneratorsExtractHook::unhook();
         GeneratorsRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }

@@ -39,8 +39,7 @@
 #include "mc/client/renderer/BaseActorRenderContext.h"
 #include "mc/client/renderer/actor/ActorRenderData.h"
 #include "mc/client/renderer/actor/ItemRenderer.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/game/ItemInHandRenderer.h"
 #include "mc/client/renderer/game/LevelRendererCamera.h"
 #include "mc/deps/core/math/Matrix.h"
@@ -408,49 +407,21 @@ LL_TYPE_INSTANCE_HOOK(
 }
 
 // Chunk meshes: remember blocks whose items come from a provider (filter slots, placards, ...).
-LL_STATIC_HOOK(
-    WorldItemsExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && hasProviderCached(block)) {
-        BlockPos const& rel = iterData.relativePos;
-        BlockPos        pos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z};
+static br::client::render::WorldBlockRegistration const WorldItemsExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
+    if (hasProviderCached(block)) {
+        auto const& pos = at;
         auto&           s = st();
         std::lock_guard lock(s.mutex);
         s.tracked.insert(pos);
     }
-    return origin(
-        block,
-        iterData,
-        extraction,
-        worldView,
-        shouldGenerateFaceCulling,
-        visualReference,
-        tintResolver,
-        biomeTintCache,
-        chunkMinPos,
-        checkIgnoreBlockTransforms
-    );
-}
+    return &block;
+}};
 
 class WorldItemsModule {
 public:
     void install() {
         WorldItemsRenderHook::hook();
         WorldItemsHideHook::hook();
-        WorldItemsExtractHook::hook();
         feature::net::client::on("itemrender.batch", [](Json const& msg) { onBatch(msg); });
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) {
             auto&           s = st();
@@ -462,7 +433,6 @@ public:
     void uninstall() {
         WorldItemsRenderHook::unhook();
         WorldItemsHideHook::unhook();
-        WorldItemsExtractHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }
 

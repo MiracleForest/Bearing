@@ -37,8 +37,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -543,44 +542,17 @@ void renderBelts(BaseActorRenderContext& ctx) {
 } // namespace
 
 // Chunk meshes: belts are drawn by us while the server runs Bearing.
-LL_STATIC_HOOK(
-    BeltsExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && block.getTypeName() == kBeltId
+static br::client::render::WorldBlockRegistration const BeltsExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
+    if (block.getTypeName() == kBeltId
         && feature::net::client::connected() && beltModel()) {
-        BlockPos const& rel = iterData.relativePos;
-        BlockPos        pos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z};
+        auto const& pos = at;
         auto&           s = state();
         std::lock_guard lock(s.mutex);
         s.tracked.insert(pos);
-        return std::nullopt;
+        return nullptr;
     }
-    return origin(
-        block,
-        iterData,
-        extraction,
-        worldView,
-        shouldGenerateFaceCulling,
-        visualReference,
-        tintResolver,
-        biomeTintCache,
-        chunkMinPos,
-        checkIgnoreBlockTransforms
-    );
-}
+    return &block;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     BeltsRenderHook,
@@ -602,7 +574,6 @@ LL_TYPE_INSTANCE_HOOK(
 class BeltsClientModule {
 public:
     void install() {
-        BeltsExtractHook::hook();
         BeltsRenderHook::hook();
         feature::net::client::on("belts.speed", [](Json const& msg) { onSpeeds(msg); });
         feature::net::client::on("belts.connector", [](Json const& msg) { onConnector(msg); });
@@ -615,7 +586,6 @@ public:
         });
     }
     void uninstall() {
-        BeltsExtractHook::unhook();
         BeltsRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }

@@ -37,8 +37,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -358,32 +357,16 @@ void renderParts(BaseActorRenderContext& ctx) {
 } // namespace
 
 // Chunk meshes: remember where deployers and arms are (the kinetics client hides their moving parts).
-LL_STATIC_HOOK(
-    AssemblyExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
-    if (visualReference == ClientBlockPipeline::VisualReference::Block) {
+static br::client::render::WorldBlockRegistration const AssemblyExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
+    {
         auto const& id = block.getTypeName();
         if (id == kDeployerId || id == kArmId) {
-            BlockPos const& rel = iterData.relativePos;
             std::lock_guard lock(st().mutex);
-            st().tracked.insert(BlockPos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z});
+            st().tracked.insert(at);
         }
     }
-    return origin(block, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
-}
+    return &block;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     AssemblyRenderHook,
@@ -405,7 +388,6 @@ LL_TYPE_INSTANCE_HOOK(
 class AssemblyClientModule {
 public:
     void install() {
-        AssemblyExtractHook::hook();
         AssemblyRenderHook::hook();
         feature::net::client::on("assembly.deployer", [](Json const& msg) {
             auto p = posOf(msg);
@@ -447,7 +429,6 @@ public:
     }
     void uninstall() {
         AssemblyRenderHook::unhook();
-        AssemblyExtractHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }
 

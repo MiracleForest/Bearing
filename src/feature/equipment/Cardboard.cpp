@@ -39,6 +39,7 @@
 #include "mc/world/effect/MobEffectInstance.h"
 #include "mc/world/inventory/network/ItemStackNetResult.h"
 #include "mc/world/inventory/network/crafting/ItemStackRequestActionCraftHandler.h"
+#include "game/CraftResults.h"
 #include "mc/world/item/Item.h"
 #include "mc/world/item/ItemInstance.h"
 #include "mc/world/item/ItemStack.h"
@@ -169,6 +170,14 @@ void sweepDisguises() {
     for (auto* a : orphans) a->remove();
 }
 
+void restoreVisibility(Player& player) {
+#if BR_LL_VERSION >= 2660
+    player.setInvisible(player.isSpectator() || player.getEffect(14u) != nullptr);
+#else
+    player.updateInvisibilityStatus();
+#endif
+}
+
 /// CardboardArmorHandler: who hides, invisibility, the advancement, mobs losing their target.
 void tickHiding() {
     auto level = ll::service::getLevel();
@@ -193,9 +202,9 @@ void tickHiding() {
         } else if (first) {
             // a player who left (or the world closed) while hiding keeps the saved invisible flag:
             // back to what the effects say the first time we see them not hiding
-            if (p.isInvisible()) p.updateInvisibilityStatus();
+            if (p.isInvisible()) restoreVisibility(p);
         } else if (s.hiding.contains(uid)) {
-            p.updateInvisibilityStatus(); // back to what the effects say
+            restoreVisibility(p); // back to what the effects say
             removeDisguise(uid);
             log().info("equipment: {} stops hiding", p.getRealName());
         }
@@ -220,7 +229,13 @@ void tickHiding() {
         if ((a->mTickCount + 0) % 16 != 0) continue;
         if (hiddenTarget(a->mTargetId)) static_cast<Mob*>(a)->setTarget(nullptr);
         if (hiddenTarget(a->mLastHurtByMobId)) {
+#if BR_LL_VERSION >= 2660
+            a->mLastHurtByMobId->rawID = -1;
+            a->mLastHurtByMobTime = 0;
+            a->mLastHurtByMobTimestamp = 0;
+#else
             a->setLastHurtByMob(nullptr);
+#endif
             a->setLastHurtByPlayer(nullptr);
         }
     }
@@ -362,11 +377,19 @@ LL_TYPE_INSTANCE_HOOK(
     EquipmentCardboardTrimHook,
     ll::memory::HookPriority::Normal,
     ItemStackRequestActionCraftHandler,
+#if BR_LL_VERSION >= 2660
+    &ItemStackRequestActionCraftHandler::handleConsume,
+    ItemStackNetResult,
+    ItemStackRequestActionConsume const& action
+) {
+    auto results = br::game::pendingResults(*this);
+#else
     &ItemStackRequestActionCraftHandler::_initCraftResults,
     ItemStackNetResult,
     std::vector<ItemInstance> const& results,
     uchar                            numCrafts
 ) {
+#endif
     try {
         Player& player = mPlayer;
         if (!player.isClientSide()) {
@@ -380,7 +403,11 @@ LL_TYPE_INSTANCE_HOOK(
     } catch (std::exception const& e) {
         br::log().error("equipment: cardboard trim check failed: {}", e.what());
     }
+#if BR_LL_VERSION >= 2660
+    return origin(action);
+#else
     return origin(results, numCrafts);
+#endif
 }
 
 namespace br::feature::equipment {

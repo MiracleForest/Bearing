@@ -4,6 +4,7 @@
 #include "mc/deps/core/math/Vec3.h"
 #include "mc/deps/shared_types/legacy/actor/ArmorSlot.h"
 #include "mc/world/actor/Mob.h"
+#include "mc/world/actor/ActorDamageSource.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/actor/player/Player.h"
 #include "mc/world/attribute/AttributeInstance.h"
@@ -51,14 +52,23 @@ BR_REGISTER_SELFTEST("equipment.netherite_toughness", [](Context& ctx) -> ll::co
     auto& p = ctx.player();
     strip(p);
     co_await ctx.ticks(2);
+#if BR_LL_VERSION >= 2660
+    ActorDamageSource hit(SharedTypes::Legacy::ActorDamageCause::EntityAttack, "");
+    float base = p.getDamageAfterArmorReduction(hit, 10.f);
+#else
     int   base = static_cast<Mob&>(p).getToughnessValue();
+#endif
     float kb   = attr(p, SharedAttributes::KNOCKBACK_RESISTANCE());
     p.setArmor(ArmorSlot::Head, item(ctx, "bearing:netherite_diving_helmet"));
     p.setArmor(ArmorSlot::Torso, item(ctx, "bearing:netherite_backtank"));
     p.setArmor(ArmorSlot::Feet, item(ctx, "bearing:netherite_diving_boots"));
     co_await ctx.ticks(3);
     ctx.check(eq::netheriteToughness(p) == 9, "3 netherite diving pieces: toughness 9");
+#if BR_LL_VERSION >= 2660
+    ctx.check(p.getDamageAfterArmorReduction(hit, 10.f) < base, "the diving suit reduces melee damage");
+#else
     ctx.check(static_cast<Mob&>(p).getToughnessValue() == base + 9, "the mob's toughness includes them");
+#endif
     ctx.check(attr(p, SharedAttributes::KNOCKBACK_RESISTANCE()) > kb + .29f, "knockback resistance +0.3");
     p.setArmor(ArmorSlot::Head, item(ctx, "bearing:copper_diving_helmet"));
     co_await ctx.ticks(3);

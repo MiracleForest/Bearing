@@ -42,8 +42,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -415,36 +414,20 @@ void reset() {
 
 // Chunk meshes: glass pipes lose their static fluid (a world with glass pipes runs Bearing, whose
 // server sends the flows drawn here).
-LL_STATIC_HOOK(
-    PipesExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
+static br::client::render::WorldBlockRegistration const PipesExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
     Block const* use = &block;
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && block.getTypeName() == kGlassPipe) {
+    if (block.getTypeName() == kGlassPipe) {
         if (auto const* hidden = withoutFluid(block)) use = hidden;
-    } else if (visualReference == ClientBlockPipeline::VisualReference::Block && block.getTypeName() == kValve) {
+    } else if (block.getTypeName() == kValve) {
         if (auto const* hidden = withoutHandle(block)) {
             use                 = hidden;
-            BlockPos const& rel = iterData.relativePos;
             auto&           s   = state();
             std::lock_guard lock(s.mutex);
-            s.valvesSeen.insert({chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z});
+            s.valvesSeen.insert({at.x, at.y, at.z});
         }
     }
-    return origin(*use, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
-}
+    return use;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     PipesRenderHook,
@@ -466,14 +449,12 @@ LL_TYPE_INSTANCE_HOOK(
 class PipesClientModule {
 public:
     void install() {
-        PipesExtractHook::hook();
         PipesRenderHook::hook();
         feature::net::client::on("pipes.glass", [](Json const& msg) { onGlass(msg); });
         feature::net::client::on("pipes.valve", [](Json const& msg) { onValve(msg); });
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) { reset(); });
     }
     void uninstall() {
-        PipesExtractHook::unhook();
         PipesRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
         reset();

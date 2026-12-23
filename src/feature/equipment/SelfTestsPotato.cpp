@@ -403,12 +403,14 @@ BR_REGISTER_SELFTEST("equipment.potato_enchant_table", [](Context& ctx) -> ll::c
     std::shared_ptr<ContainerManagerModel> model = sp.mContainerManager;
     ctx.info(std::string("interact ") + (opened ? "used" : "not used") + ", container type "
              + std::to_string(model ? static_cast<int>(model->getContainerType()) : -1));
+#if BR_LL_VERSION < 2660
     if (!model || model->getContainerType() != SharedTypes::Legacy::ContainerType::Enchantment) {
         // a simulated player has no screen: the model the game makes for a table, opened by hand
         auto own = std::make_shared<EnchantingContainerManagerModel>(static_cast<ContainerID>(50), sp, BlockPos{base.x, base.y, base.z});
         own->postInit();
         model = own;
     }
+#endif
     ctx.require(model && model->getContainerType() == SharedTypes::Legacy::ContainerType::Enchantment, "an enchanting container");
     auto& table = static_cast<EnchantingContainerManagerModel&>(*model);
     auto  cannon = item(ctx, "bearing:potato_cannon");

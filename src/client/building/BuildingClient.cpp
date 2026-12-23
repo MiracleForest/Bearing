@@ -50,8 +50,7 @@
 #include "mc/client/multiplayer/ClientLevel.h"
 #include "mc/client/player/LocalPlayer.h"
 #include "mc/client/renderer/BaseActorRenderContext.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/game/LevelRendererCamera.h"
 #include "mc/deps/core/math/Vec3.h"
 #include "mc/deps/minecraft_renderer/renderer/Mesh.h"
@@ -728,27 +727,11 @@ void renderBuilding(BaseActorRenderContext& ctx) {
 
 // Chunk meshes: copycats and sliding doors are drawn by us while the server runs Bearing; the
 // positions of connected-texture blocks and of bracketable shafts are noted.
-LL_STATIC_HOOK(
-    BuildingExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && feature::net::client::connected()) {
+static br::client::render::WorldBlockRegistration const BuildingExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
+    if (feature::net::client::connected()) {
         std::string const& id = block.getTypeName();
         if (id.size() > 8 && id.compare(0, 8, "bearing:") == 0) {
-            BlockPos const& rel = iterData.relativePos;
-            BlockPos        pos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z};
+            auto const& pos = at;
             auto&           s    = state();
             auto const*     info = fb::infoOf(block);
             if (info && (info->kind == fb::Kind::CopycatPanel || info->kind == fb::Kind::CopycatStep || info->kind == fb::Kind::Door)) {
@@ -758,7 +741,7 @@ LL_STATIC_HOOK(
                     s.copycats.insert(pos);
                     s.wanted.insert({pos.x >> 4, pos.z >> 4});
                 }
-                return std::nullopt;
+                return nullptr;
             }
             if (id == "bearing:shaft" || id == "bearing:cogwheel" || id == "bearing:large_cogwheel") {
                 std::lock_guard lock(s.mutex);
@@ -770,19 +753,8 @@ LL_STATIC_HOOK(
             }
         }
     }
-    return origin(
-        block,
-        iterData,
-        extraction,
-        worldView,
-        shouldGenerateFaceCulling,
-        visualReference,
-        tintResolver,
-        biomeTintCache,
-        chunkMinPos,
-        checkIgnoreBlockTransforms
-    );
-}
+    return &block;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     BuildingRenderHook,
@@ -804,7 +776,6 @@ LL_TYPE_INSTANCE_HOOK(
 class BuildingClientModule {
 public:
     void install() {
-        BuildingExtractHook::hook();
         BuildingRenderHook::hook();
         feature::net::client::on(fb::kVisualsChannel, [](Json const& msg) { onVisuals(msg); });
         // The CopycatBlock#getDestroyProgress for our own player: the material sent for drawing
@@ -820,7 +791,6 @@ public:
     }
     void uninstall() {
         fb::clientCopycatMaterial() = nullptr;
-        BuildingExtractHook::unhook();
         BuildingRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }

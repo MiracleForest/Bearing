@@ -524,19 +524,25 @@ bool wearsDivingBoots(Player const& p) {
 
 } // namespace br::client::equipment
 
+#if BR_LL_VERSION < 2660
 // The HeavyBootsOnPlayerMixin (isUnderWater is false for a wearer): our own player doesn't
 // start swimming while it wears diving boots
 LL_TYPE_INSTANCE_HOOK(EquipmentNoSwimHook, ll::memory::HookPriority::Normal, Player, &Player::$startSwimming, void) {
     if (isClientSide() && br::client::equipment::wearsDivingBoots(*this) && br::feature::net::client::connected()) return;
     origin();
 }
+#endif
 
 namespace br::client::equipment {
 
 class EquipmentClientModule {
 public:
     // Client input / render listeners are added at mod load (see screen/Screen.cpp).
+#if BR_LL_VERSION >= 2660
+    void install() {} // divingBoots() ends swimming on client ticks
+#else
     void install() { EquipmentNoSwimHook::hook(); }
+#endif
     void load() {
         registerServerScreen("equipment.toolbox", [](Json const& data, SendFn send) { return std::make_unique<ToolboxDialog>(data, std::move(send)); });
         registerServerScreen("equipment.symmetry", [](Json const& data, SendFn send) { return std::make_unique<SymmetryScreen>(data, std::move(send)); });
@@ -631,7 +637,9 @@ public:
         }));
     }
     void uninstall() {
+#if BR_LL_VERSION < 2660
         EquipmentNoSwimHook::unhook();
+#endif
         auto& bus = ll::event::EventBus::getInstance();
         for (auto& l : mListeners) bus.removeListener(l);
         mListeners.clear();

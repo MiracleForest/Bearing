@@ -1672,6 +1672,7 @@ bool isDisplayActor(::Actor const& actor) {
 
 // ---- display entity hook: our falling blocks never fall; orphans (from a saved world) vanish --
 
+#if BR_LL_VERSION < 2660
 LL_TYPE_INSTANCE_HOOK(
     DisplayTickHook,
     ll::memory::HookPriority::Normal,
@@ -1686,6 +1687,7 @@ LL_TYPE_INSTANCE_HOOK(
     }
     origin(delegate);
 }
+#endif
 
 // (the server-side tick of the actor itself: landing would place the block. Client-side actors
 // keep their tick, which interpolates their position.)
@@ -1703,6 +1705,7 @@ LL_TYPE_INSTANCE_HOOK(
     origin();
 }
 
+#if BR_LL_VERSION < 2660
 // (the falling block system ticks them through here; landing would place the block)
 LL_TYPE_STATIC_HOOK(
     DisplaySystemHook,
@@ -1722,6 +1725,7 @@ LL_TYPE_STATIC_HOOK(
     }
     origin(entity, owner, onLand);
 }
+#endif
 
 // Crash safety: display entities are never written to the world. Contraptions are saved in our
 // own DB and their displays are spawned again after a load, so a world saved while blocks were
@@ -1743,16 +1747,20 @@ class EngineModule {
 public:
     void install() {
         DisplaySaveHook::hook();
+#if BR_LL_VERSION < 2660
         DisplayTickHook::hook();
         DisplaySystemHook::hook();
+#endif
         DisplayActorTickHook::hook();
         Engine::get().install();
     }
     void uninstall() {
         Engine::get().uninstall();
         DisplayActorTickHook::unhook();
+#if BR_LL_VERSION < 2660
         DisplaySystemHook::unhook();
         DisplayTickHook::unhook();
+#endif
         DisplaySaveHook::unhook();
     }
 };

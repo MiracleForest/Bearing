@@ -177,7 +177,11 @@ std::vector<Quad> gameQuads(Tessellator& tess, Block const& block) {
             out.push_back(q);
         }
     }
+#if BR_LL_VERSION >= 2660
+    (void)tess.end(Tessellator::UploadMode::Never, "bearing_discard", SupplementaryFieldAutoGenerationMode::None);
+#else
     tess.clear();
+#endif
     // the game tessellates around the block's centre: move to the block's corner
     float lo = 1e9f;
     for (auto const& q : out)

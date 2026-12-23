@@ -838,14 +838,49 @@ cg::Vec3d flowAt(BlockSource& region, GlobalPos const& pos) {
     auto p = bp(pos);
     if (!region.hasChunksAt(p, 0, false)) return {};
     auto const& block = region.getBlock(p);
+#if BR_LL_VERSION >= 2660
+    if (block.getTypeName() == "minecraft:bubble_column")
+        return {0, game::intState(block, "drag_down").value_or(0) ? -1.0 : 1.0, 0};
+#else
     if (block.getTypeName() == "minecraft:bubble_column") return {0, BubbleColumnBlock::shouldDragDown(block) ? -1.0 : 1.0, 0};
+#endif
     Block const* liquid = &block;
     if (!block.getMaterial().mLiquid) {
         liquid = &region.getExtraBlock(p);
         if (!liquid->getMaterial().mLiquid) return {};
     }
+#if BR_LL_VERSION >= 2660
+    // Flow follows increasing depth values (decreasing surface height); count a
+    // drop into an adjacent lower cell as eight levels, and falling fluid as down.
+    auto depth = [&](BlockPos const& at) {
+        auto const& main = region.getBlock(at);
+        auto const& b = main.getMaterial().mLiquid ? main : region.getExtraBlock(at);
+        if (&b.getMaterial() != &liquid->getMaterial()) return -1;
+        return game::intState(b, "liquid_depth").value_or(0);
+    };
+    int here = depth(p);
+    cg::Vec3d flow{0, here >= 8 ? -6.0 : 0.0, 0};
+    for (auto [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+        BlockPos next{p.x + dx, p.y, p.z + dz};
+        if (!region.hasChunksAt(next, 0, false)) continue;
+        int height = depth(next);
+        if (height < 0) {
+            if (region.getBlock(next)._isSolid() || p.y <= region.getMinHeight()) continue;
+            --next.y;
+            int below = depth(next);
+            if (below < 0) continue;
+            height = 8 + (below & 7);
+        } else height &= 7;
+        flow.x += dx * (height - (here & 7));
+        flow.z += dz * (height - (here & 7));
+    }
+    double length = std::sqrt(flow.x * flow.x + flow.y * flow.y + flow.z * flow.z);
+    if (length == 0) return {};
+    return {flow.x / length, flow.y / length, flow.z / length};
+#else
     Vec3 v = LiquidBlockBase::_getFlow(region, p, liquid->getMaterial());
     return {v.x, v.y, v.z};
+#endif
 }
 
 void evaluateWheel(GlobalPos const& pos) {

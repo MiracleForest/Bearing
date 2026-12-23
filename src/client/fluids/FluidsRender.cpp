@@ -41,8 +41,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -386,34 +385,18 @@ void resetNozzles() {
 } // namespace
 
 // Chunk meshes: spouts are drawn without their nozzle (drawn and squeezed above).
-LL_STATIC_HOOK(
-    FluidsExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
+static br::client::render::WorldBlockRegistration const FluidsExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
     Block const* use = &block;
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && block.getTypeName() == kSpoutId) {
+    if (block.getTypeName() == kSpoutId) {
         if (auto const* hidden = nozzleless(block)) {
             use                 = hidden;
-            BlockPos const& rel = iterData.relativePos;
             auto&           n   = nozzles();
             std::lock_guard lock(n.mutex);
-            n.tracked.insert({chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z});
+            n.tracked.insert({at.x, at.y, at.z});
         }
     }
-    return origin(*use, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
-}
+    return use;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     FluidsRenderHook,
@@ -438,7 +421,6 @@ public:
     void install() {
         feature::net::client::on("fluids.sync", [](nlohmann::json const& msg) { onSync(msg); });
         FluidsRenderHook::hook();
-        FluidsExtractHook::hook();
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) {
             {
                 std::lock_guard lock(gMutex);
@@ -453,7 +435,6 @@ public:
     void uninstall() {
         ll::event::EventBus::getInstance().removeListener(mExit);
         FluidsRenderHook::unhook();
-        FluidsExtractHook::unhook();
         resetNozzles();
         std::lock_guard lock(gMutex);
         gHoses.clear();

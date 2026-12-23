@@ -32,8 +32,7 @@
 #include "mc/deps/core/string/HashedString.h"
 #include "mc/deps/minecraft_renderer/renderer/MaterialPtr.h"
 #include "mc/deps/minecraft_renderer/resources/OffscreenCaptureDescription.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/deps/minecraft_renderer/renderer/Mesh.h"
 #include "mc/world/level/BlockPos.h"
 #include "mc/world/level/BlockSource.h"
@@ -295,45 +294,18 @@ void renderCurves(BaseActorRenderContext& ctx) {
 } // namespace
 
 // The chunk mesh leaves out tilted tracks (drawn above) while the server runs Bearing.
-LL_STATIC_HOOK(
-    TracksExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && feature::tracks::isTrack(block)) {
-        BlockPos const& rel = iterData.relativePos;
-        ct::BlockPos3   pos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z};
+static br::client::render::WorldBlockRegistration const TracksExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
+    if (feature::tracks::isTrack(block)) {
+        ct::BlockPos3   pos{at.x, at.y, at.z};
         bool            tilted = false;
         {
             std::lock_guard lock(gMutex);
             tilted = gTiltedHere.contains(pos); // tilts of the dimension the player is in
         }
-        if (tilted) return std::nullopt;
+        if (tilted) return nullptr;
     }
-    return origin(
-        block,
-        iterData,
-        extraction,
-        worldView,
-        shouldGenerateFaceCulling,
-        visualReference,
-        tintResolver,
-        biomeTintCache,
-        chunkMinPos,
-        checkIgnoreBlockTransforms
-    );
-}
+    return &block;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     TracksRenderHook,
@@ -357,7 +329,6 @@ public:
     void install() {
         feature::net::client::on("tracks.curves", [](nlohmann::json const& msg) { onMessage(msg); });
         TracksRenderHook::hook();
-        TracksExtractHook::hook();
         // the next world (or server) sends its own curves
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) {
             std::lock_guard lock(gMutex);
@@ -373,7 +344,6 @@ public:
     void uninstall() {
         ll::event::EventBus::getInstance().removeListener(mExit);
         TracksRenderHook::unhook();
-        TracksExtractHook::unhook();
         std::lock_guard lock(gMutex);
         gCurves.clear();
         gTilts.clear();

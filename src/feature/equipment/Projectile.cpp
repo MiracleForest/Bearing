@@ -244,9 +244,19 @@ bool entityHitAction(Projectile& p, Actor& target, double x, double y, double z)
     case E::SuspiciousStew:
         // The SuspiciousStew: the stew's own effects (Bedrock keeps them per aux value)
         if (living) {
+#if BR_LL_VERSION >= 2660
+            // SuspiciousStewType order, duration in game ticks.
+            static constexpr std::pair<int, int> effects[] = {
+                {16, 100}, {8, 120}, {18, 160}, {15, 120}, {19, 200}, {23, 6}, {23, 6},
+                {12, 80}, {10, 160}, {20, 160}, {16, 100}, {15, 240}, {9, 140}
+            };
+            auto aux = static_cast<std::size_t>(p.ammo.getAuxValue());
+            if (aux < std::size(effects)) addEffect(target, effects[aux].first, effects[aux].second, 0);
+#else
             auto const& effects = SuspiciousStewItem::_getStewEffects();
             auto        aux     = static_cast<std::size_t>(p.ammo.getAuxValue());
             if (aux < effects.size()) target.addEffect(effects[aux]);
+#endif
         }
         return false;
     default: return false;

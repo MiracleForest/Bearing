@@ -131,8 +131,8 @@ bool toolCanHarvest(BlockInfo const& info, ItemStack const& tool) {
     if (info.tool == Tool::Axe) return true; // cardboard: axeOnly, but no requiresCorrectToolForDrops
     if (tool.isNull() || !game::itemHasTag(tool, VanillaItemTags::Pickaxe())) return false;
     if (info.tier == Tier::Iron) {
-        return game::itemHasTag(tool, VanillaItemTags::IronTier()) || game::itemHasTag(tool, VanillaItemTags::DiamondTier())
-            || game::itemHasTag(tool, VanillaItemTags::NetheriteTier());
+        return game::itemHasTag(tool, game::ToolTag::IronTier) || game::itemHasTag(tool, game::ToolTag::DiamondTier)
+            || game::itemHasTag(tool, game::ToolTag::NetheriteTier);
     }
     return true;
 }

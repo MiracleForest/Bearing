@@ -394,7 +394,18 @@ void registerOpenPipeEffects() {
         }
     });
     ft::registerEffect("potion:", [](BlockSource& region, ft::Area const& a, common::fluids::FluidStack const& f, std::int64_t) {
+#if BR_LL_VERSION >= 2660
+        auto const name = ft::potionName(f.fluid);
+        Potion const* potion = nullptr;
+        for (auto const& entry : Potion::mPotionsById()) {
+            if (entry && (*entry->mNameId == name || *entry->mNameId == "minecraft:" + name)) {
+                potion = entry.get();
+                break;
+            }
+        }
+#else
         auto potion = Potion::getPotion(ft::potionName(f.fluid));
+#endif
         if (!potion) return;
         std::vector<MobEffectInstance> const& effects = potion->mEffects;
         if (effects.empty()) return;

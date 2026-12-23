@@ -41,8 +41,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -488,29 +487,13 @@ void reset() {
 } // namespace
 
 // Chunk meshes: remember the unit's blocks; burners lose their head (drawn here instead).
-LL_STATIC_HOOK(
-    BasinExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
+static br::client::render::WorldBlockRegistration const BasinExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
     Block const* use = &block;
-    if (visualReference == ClientBlockPipeline::VisualReference::Block) {
+    {
         auto const& name = block.getTypeName();
         bool        mine = name == kPress || name == kMixer || name == kBurner || name == kBasin;
         if (mine) {
-            BlockPos const& rel = iterData.relativePos;
-            BlockPos        pos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z};
+            auto const& pos = at;
             {
                 auto&           s = state();
                 std::lock_guard lock(s.mutex);
@@ -521,8 +504,8 @@ LL_STATIC_HOOK(
             }
         }
     }
-    return origin(*use, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
-}
+    return use;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     BasinRenderHook,
@@ -544,13 +527,11 @@ LL_TYPE_INSTANCE_HOOK(
 class BasinClientModule {
 public:
     void install() {
-        BasinExtractHook::hook();
         BasinRenderHook::hook();
         feature::net::client::on("basin.machines", [](Json const& msg) { onMachines(msg); });
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) { reset(); });
     }
     void uninstall() {
-        BasinExtractHook::unhook();
         BasinRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }

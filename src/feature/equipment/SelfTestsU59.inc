@@ -113,9 +113,14 @@ BR_REGISTER_SELFTEST("equipment.u59_potato_stew", [](Context& ctx) -> ll::coro::
     Actor* pig = u59SpawnMob(ctx, "minecraft:pig", at(base, 4, 0, 0));
     auto   pigId = pig->getOrCreateUniqueID().rawID;
     co_await ctx.ticks(2);
+#if BR_LL_VERSION >= 2660
+    int      aux  = static_cast<int>(SuspiciousStewItem::SuspiciousStewType::OxeyeDaisy);
+    unsigned want = 10; // regeneration
+#else
     auto const& stews = SuspiciousStewItem::_getStewEffects();
     int         aux   = 7; // Bedrock: the oxeye daisy stew
     unsigned    want  = stews[aux].mId;
+#endif
     auto e = eq::launchProjectile(dim, base.x + .5, base.y + .6, base.z + .5, 1.0, 0, 0, "minecraft:suspicious_stew", 0, 0, aux);
     ctx.require(e != 0, "a stew projectile");
     ctx.require(co_await u59WaitGone(e, 30), "it hits");

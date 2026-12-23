@@ -22,6 +22,8 @@ void updateNeighborsAt(BlockSource& region, BlockPos const& pos);
 [[nodiscard]] float destroySpeed(Block const& block);
 [[nodiscard]] bool  canPlaceIn(BlockSource& region, AABB const& box);
 [[nodiscard]] bool  itemHasTag(ItemStack const& stack, ItemTag const& tag);
+enum class ToolTag { Hatchet, IronTier, CopperTier, StoneTier, NetheriteTier, DiamondTier };
+[[nodiscard]] bool  itemHasTag(ItemStack const& stack, ToolTag tag);
 [[nodiscard]] float furnaceFuelTicks(ItemStack const& stack);
 [[nodiscard]] bool  matchesIngredient(Recipe const& recipe, ItemDescriptor const& ingredient, ItemStack const& stack);
 void executeActorEvent(Actor& actor, std::string const& event, VariantParameterList const& params);

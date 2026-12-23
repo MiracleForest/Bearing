@@ -668,7 +668,13 @@ void open(std::unique_ptr<Screen> screen) {
     if (!c) return;
     s.baseScene     = topScene();
     s.framesWaiting = 0;
+#if BR_LL_VERSION >= 2660
+    // The host supplies the cursor and Esc handling. Bearing draws over it.
+    if (auto scene = c->getSceneFactory().createCommonDialogInfoScreen("", ""))
+        c->getClientSceneStack()->pushScreen(scene, false);
+#else
     if (auto scene = c->getSceneFactory().createMobEffectsScreen()) c->getClientSceneStack()->pushScreen(scene, false);
+#endif
 }
 
 void close() { closeNow(true); }

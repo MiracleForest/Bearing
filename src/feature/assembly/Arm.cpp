@@ -169,7 +169,15 @@ ItemStack insertInto(BlockSource& region, BlockPos const& pos, PointType type, I
         if (items::idOf(stack) != "minecraft:glowstone") return stack;
         int charge = detail::intState(region.getBlock(pos), "respawn_anchor_charge").value_or(4);
         if (charge >= 4) return stack;
+#if BR_LL_VERSION >= 2660
+        if (!simulate) {
+            auto* next = game::blockWith("minecraft:respawn_anchor", {{"respawn_anchor_charge", charge + 1}});
+            if (!next || game::intState(*next, "respawn_anchor_charge") != charge + 1 || !game::setBlock(region, pos, *next))
+                return stack;
+        }
+#else
         if (!simulate) RespawnAnchorBlock::_bumpCharge(region, pos, nullptr, 1);
+#endif
         return items::withCount(stack, items::countOf(stack) - 1);
     }
     if (type == PointType::Campfire) {
@@ -180,12 +188,23 @@ ItemStack insertInto(BlockSource& region, BlockPos const& pos, PointType type, I
         auto* actor = region.getBlockEntity(pos);
         if (!actor) return stack;
         auto& campfire = static_cast<CampfireBlockActor&>(*actor);
+#if BR_LL_VERSION >= 2660
+        int slot = 0;
+        while (slot < 4 && !campfire.mCookingItem[slot]->isNull()) ++slot;
+        if (slot == 4) return stack;
+        if (!simulate) {
+            static_cast<ItemStackBase&>(*campfire.mCookingItem[slot]) = items::withCount(stack, 1);
+            campfire.mCookingTime[slot] = 0;
+            campfire.refresh(region);
+        }
+#else
         bool free = false;
         auto const* cooking = reinterpret_cast<ItemInstance const*>(&campfire.mCookingItem);
         for (int i = 0; i < 4; ++i)
             if (cooking[i].isNull()) free = true;
         if (!free) return stack;
         if (!simulate && !campfire.setItem(region, ItemInstance(items::withCount(stack, 1)))) return stack;
+#endif
         return items::withCount(stack, items::countOf(stack) - 1);
     }
     return items::insert(region, pos, insertFace(type), stack, simulate);

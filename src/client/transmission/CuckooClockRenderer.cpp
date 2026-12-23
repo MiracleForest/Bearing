@@ -32,8 +32,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -311,29 +310,13 @@ void onCuckoo(nlohmann::json const& msg) {
 } // namespace
 
 // Chunk meshes: remembers where clocks are (the kinetic renderer hides their animated parts).
-LL_STATIC_HOOK(
-    CuckooClockExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && isClock(block.getTypeName())) {
-        BlockPos const& rel = iterData.relativePos;
+static br::client::render::WorldBlockRegistration const CuckooClockExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
+    if (isClock(block.getTypeName())) {
         std::lock_guard lock(state().mutex);
-        state().meshed.insert(PosKey{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z});
+        state().meshed.insert(PosKey{at.x, at.y, at.z});
     }
-    return origin(block, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
-}
+    return &block;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     CuckooClockRenderHook,
@@ -356,7 +339,6 @@ class CuckooClockRendererModule {
 public:
     void install() {
         feature::net::client::on("transmission.cuckoo", onCuckoo);
-        CuckooClockExtractHook::hook();
         CuckooClockRenderHook::hook();
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) {
             auto& s = state();
@@ -373,7 +355,6 @@ public:
     }
     void uninstall() {
         CuckooClockRenderHook::unhook();
-        CuckooClockExtractHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }
 

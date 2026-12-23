@@ -261,7 +261,11 @@ bool                                                 gToneChecked = false;
 /// register like the game's own callers do (its header declares a copy constructor it doesn't
 /// define, so the member can't be called with one directly).
 bool isPlayingHandle(SoundEngine const& engine, std::uint64_t handle) {
+#if BR_LL_VERSION >= 2660
+    auto member = static_cast<bool (SoundEngine::*)(ServerSoundHandle) const>(&SoundEngine::isPlayingSound);
+#else
     auto member = static_cast<bool (SoundEngine::*)(ServerSoundHandle) const>(&SoundEngine::$isPlayingSound);
+#endif
     static_assert(sizeof(member) == sizeof(void*), "single inheritance member pointer");
     auto fn = reinterpret_cast<bool (*)(SoundEngine const*, std::uint64_t)>(std::bit_cast<void*>(member));
     return fn(&engine, handle);
@@ -394,6 +398,20 @@ LL_TYPE_INSTANCE_HOOK(
 }
 
 // The whistle tone as the client receives it (loop count, handle): remembered for the probe.
+#if BR_LL_VERSION >= 2660
+LL_TYPE_INSTANCE_HOOK(
+    WhistleToneHook,
+    ll::memory::HookPriority::Normal,
+    PlaySoundPacket,
+    &PlaySoundPacket::$read,
+    Bedrock::Result<void>,
+    ReadOnlyBinaryStream& stream,
+    cereal::ReflectionCtx const& context
+) {
+    auto result = origin(stream, context);
+    if (!result) return result;
+    PlaySoundPacket const& packet = *this;
+#else
 LL_TYPE_INSTANCE_HOOK(
     WhistleToneHook,
     ll::memory::HookPriority::Normal,
@@ -403,6 +421,7 @@ LL_TYPE_INSTANCE_HOOK(
     NetworkIdentifier const& source,
     PlaySoundPacket const&   packet
 ) {
+#endif
     try {
         std::string const& name = packet.mName;
         if (name.starts_with("bearing.steam.whistle_") && name != "bearing.steam.whistle_chiff") {
@@ -419,7 +438,11 @@ LL_TYPE_INSTANCE_HOOK(
         }
     } catch (...) {
     }
+#if BR_LL_VERSION >= 2660
+    return result;
+#else
     origin(source, packet);
+#endif
 }
 
 class SteamRenderModule {

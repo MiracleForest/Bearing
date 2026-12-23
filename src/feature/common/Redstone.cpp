@@ -333,6 +333,29 @@ int fractionToRedstoneLevel(double fraction) {
     return clamp15(static_cast<int>(std::floor(fraction * 14 + 1)));
 }
 
+#if BR_LL_VERSION >= 2660
+// The per-component thunk is private on 26.60. Supply the rear inputs immediately
+// before the graph evaluates, leaving comparator mode and side inputs to vanilla.
+LL_TYPE_INSTANCE_HOOK(RedstoneComparatorHook, ll::memory::HookPriority::Normal, CircuitSystem,
+                      &CircuitSystem::evaluate, void, BlockSource* region) {
+    if (region && !analogs().empty()) {
+        for (auto const& [pos, component] : mSceneGraph->mAllComponents) {
+            if (!component || component->getCircuitComponentType() != CircuitComponentType::ComparatorCapacitor) continue;
+            auto& comparator = static_cast<ComparatorCapacitor&>(*component);
+            std::pair<void const*, std::tuple<int, int, int>> key{this, {pos.x, pos.y, pos.z}};
+            if (auto strength = comparatorInput(*region, pos)) {
+                comparator.mRearAnalogStrength = *strength;
+                comparator.mHasAnalogBeenSet = true;
+                fedComparators().insert(key);
+            } else if (fedComparators().erase(key)) {
+                comparator.mRearAnalogStrength = 0;
+                comparator.mHasAnalogBeenSet = false;
+            }
+        }
+    }
+    origin(region);
+}
+#else
 LL_TYPE_INSTANCE_HOOK(
     RedstoneComparatorHook,
     ll::memory::HookPriority::Normal,
@@ -357,6 +380,7 @@ LL_TYPE_INSTANCE_HOOK(
     }
     return origin(system, pos);
 }
+#endif
 
 class RedstoneModule {
 public:
