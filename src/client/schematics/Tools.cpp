@@ -68,6 +68,7 @@
 #include "client/guide/Guide.h"
 #include "client/schematics/SchematicsClient.h"
 #include "client/screen/Screen.h"
+#include "client/render/TexturedQuad.h"
 #include "core/schematics/Schematic.h"
 #include "feature/common/Items.h"
 #include "feature/net/Net.h"
@@ -321,22 +322,22 @@ void cube(Tessellator& t, Block const& b, float x, float y, float z, float s, st
         Vec2 a{uv.u0, uv.v1}, bb{uv.u1, uv.v1}, cc{uv.u1, uv.v0}, d{uv.u0, uv.v0};
         switch (f) {
         case 0:
-            t.simpleQuad(Vec3{x, y, z}, d, Vec3{x1, y, z}, cc, Vec3{x1, y, z1}, bb, Vec3{x, y, z1}, a);
+            render::texturedQuad(t, Vec3{x, y, z}, d, Vec3{x1, y, z}, cc, Vec3{x1, y, z1}, bb, Vec3{x, y, z1}, a);
             break;
         case 1:
-            t.simpleQuad(Vec3{x, y1, z1}, a, Vec3{x1, y1, z1}, bb, Vec3{x1, y1, z}, cc, Vec3{x, y1, z}, d);
+            render::texturedQuad(t, Vec3{x, y1, z1}, a, Vec3{x1, y1, z1}, bb, Vec3{x1, y1, z}, cc, Vec3{x, y1, z}, d);
             break;
         case 2:
-            t.simpleQuad(Vec3{x1, y, z}, a, Vec3{x, y, z}, bb, Vec3{x, y1, z}, cc, Vec3{x1, y1, z}, d);
+            render::texturedQuad(t, Vec3{x1, y, z}, a, Vec3{x, y, z}, bb, Vec3{x, y1, z}, cc, Vec3{x1, y1, z}, d);
             break;
         case 3:
-            t.simpleQuad(Vec3{x, y, z1}, a, Vec3{x1, y, z1}, bb, Vec3{x1, y1, z1}, cc, Vec3{x, y1, z1}, d);
+            render::texturedQuad(t, Vec3{x, y, z1}, a, Vec3{x1, y, z1}, bb, Vec3{x1, y1, z1}, cc, Vec3{x, y1, z1}, d);
             break;
         case 4:
-            t.simpleQuad(Vec3{x, y, z}, a, Vec3{x, y, z1}, bb, Vec3{x, y1, z1}, cc, Vec3{x, y1, z}, d);
+            render::texturedQuad(t, Vec3{x, y, z}, a, Vec3{x, y, z1}, bb, Vec3{x, y1, z1}, cc, Vec3{x, y1, z}, d);
             break;
         default:
-            t.simpleQuad(Vec3{x1, y, z1}, a, Vec3{x1, y, z}, bb, Vec3{x1, y1, z}, cc, Vec3{x1, y1, z1}, d);
+            render::texturedQuad(t, Vec3{x1, y, z1}, a, Vec3{x1, y, z}, bb, Vec3{x1, y1, z}, cc, Vec3{x1, y1, z1}, d);
             break;
         }
     }

@@ -32,6 +32,7 @@
 #include "feature/net/Net.h"
 #include "feature/transmission/TransmissionInternal.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Log.h"
 
 namespace br::feature::transmission {
@@ -106,7 +107,7 @@ void surprise(BlockSource& region, GlobalPos const& pos) {
     log().info("transmission: mysterious cuckoo clock at {} explodes", pos.key());
     clocks().erase(pos);
     broadcast(pos.dim, {{"dim", pos.dim}, {"remove", nlohmann::json::array({nlohmann::json::array({pos.x, pos.y, pos.z})})}});
-    level->destroyBlock(region, game::blockPos(pos), false, BlockChangeContext{});
+    game::destroyBlock(*level, region, game::blockPos(pos), false, BlockChangeContext{});
     gSurpriseTick = serverTick() + 1;
     level->explode(region, nullptr, Vec3{pos.x + .5f, pos.y + .5f, pos.z + .5f}, ct::kCuckooSurprisePower, false, true, FLT_MAX, false);
 }

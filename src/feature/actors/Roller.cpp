@@ -29,6 +29,7 @@
 #include "feature/common/ValueBox.h"
 #include "feature/contraption/ActorsExt.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/I18n.h"
 
@@ -184,7 +185,7 @@ void rollerBreak(con::MovingBlockContext& ctx, Block const& block, BlockPos cons
     auto  level  = ll::service::getLevel();
     if (!region || !level) return;
     auto drops = dropsOf(*region, pos, block, ItemStack::EMPTY_ITEM());
-    level->destroyBlock(*region, pos, false, BlockChangeContext{});
+    game::destroyBlock(*level, *region, pos, false, BlockChangeContext{});
     for (auto const& d : drops) {
         if (level->getRandom().nextFloat() < .5f) ctx.contraption.storage().insertItem(d, false);
     }
@@ -227,7 +228,7 @@ void visit(con::MovingBlockContext& ctx, GlobalPos const& pos) {
         return;
     }
     auto hardest = std::max_element(candidates.begin(), candidates.end(), [&](GlobalPos const& a, GlobalPos const& b) {
-        return region->getBlock(toBlockPos(a)).getBlockType().getDestroySpeed() < region->getBlock(toBlockPos(b)).getBlockType().getDestroySpeed();
+        return game::destroySpeed(region->getBlock(toBlockPos(a))) < game::destroySpeed(region->getBlock(toBlockPos(b)));
     });
     Json others = Json::array();
     for (auto const& c : candidates)

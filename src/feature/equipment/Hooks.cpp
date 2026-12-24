@@ -250,8 +250,13 @@ void uninstallInteractions() {
 
 } // namespace
 
+#if BR_LL_VERSION >= 2660
+LL_TYPE_INSTANCE_HOOK(EquipmentPickRangeHook, ll::memory::HookPriority::Normal, GameMode, &GameMode::getMaxPickRange, float) {
+    float base = origin();
+#else
 LL_TYPE_INSTANCE_HOOK(EquipmentPickRangeHook, ll::memory::HookPriority::Normal, GameMode, &GameMode::$getPickRange, float, InputMode const& mode) {
     float base = origin(mode);
+#endif
     return base + extendoReach(mPlayer);
 }
 

@@ -687,8 +687,30 @@ std::optional<PortalExit> findExit(int dim, ct::BlockPos3 const& pos, ct::Dir2 d
     ct::BlockPos3 portal = pos.offset(int(dv.x), 0, int(dv.z));
     ct::BlockPos3 centre = otherDim == 1 ? ct::BlockPos3{int(std::floor(portal.x / 8.0)), portal.y, int(std::floor(portal.z / 8.0))}
                                          : ct::BlockPos3{portal.x * 8, portal.y, portal.z * 8};
+#if BR_LL_VERSION >= 2660
+    auto const& records = *level->getPortalForcer().mPortalRecords;
+    auto const  it      = records.find(DimensionType(otherDim));
+    if (it == records.end()) return std::nullopt;
+    PortalRecord const* record = nullptr;
+    int const radius = otherDim == 0 ? 128 : 16;
+    double best = 0;
+    for (auto const& candidate : it->second) {
+        auto const& base = *candidate.mBaseBlockPos;
+        for (int i = 0; i < std::max(1, int(candidate.mSpan)); ++i) {
+            int dx = base.x + candidate.mXInc * i - centre.x;
+            int dz = base.z + candidate.mZInc * i - centre.z;
+            if (std::abs(dx) > radius || std::abs(dz) > radius) continue;
+            int dy = base.y - centre.y;
+            double distance = dx * dx + dy * dy + dz * dz;
+            if (record && distance >= best) continue;
+            best = distance;
+            record = &candidate;
+        }
+    }
+#else
     BlockPos target{};
     auto     record = level->getPortalForcer()._findPortal(DimensionType(otherDim), toGame(centre), otherDim == 0 ? 128 : 16, target);
+#endif
     if (!record) return std::nullopt;
     BlockPos      base      = record->mBaseBlockPos;
     bool          axisX     = record->mXInc != 0;

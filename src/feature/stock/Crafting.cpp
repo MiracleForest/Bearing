@@ -20,6 +20,7 @@
 
 #include "feature/common/Items.h"
 #include "feature/stock/StockInternal.h"
+#include "game/LlCompat.h"
 
 namespace br::feature::stock {
 
@@ -57,7 +58,7 @@ std::optional<CraftingArrangement> craftingArrangement(ItemStack const& output, 
         auto pick = [&](RecipeIngredient const& ing) -> std::optional<std::size_t> {
             std::optional<std::size_t> any;
             for (std::size_t i = 0; i < inputs.size(); ++i) {
-                if (!recipe->itemValidForRecipe(ing, inputs[i])) continue;
+                if (!game::matchesIngredient(*recipe, ing, inputs[i])) continue;
                 if (!used.contains(i)) return i;
                 if (!any) any = i;
             }

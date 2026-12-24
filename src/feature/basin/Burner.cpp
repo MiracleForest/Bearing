@@ -24,6 +24,7 @@
 #include "feature/common/Capabilities.h"
 #include "feature/common/Items.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/Log.h"
 
@@ -174,7 +175,7 @@ cb::FuelOffer fuelOf(ItemStack const& stack) {
     auto id = items::idOf(stack);
     if (id == kBlazeCake) return {cb::Fuel::Special, cb::kSpecialBurnTime};
     // the furnace burn time of the item (getBurnTime, vanilla fuel values)
-    int burn = static_cast<int>(FurnaceBlockActor::getBurnDuration(stack, 200.f));
+    int burn = static_cast<int>(game::furnaceFuelTicks(stack));
     if (burn > 0) return {cb::Fuel::Normal, burn};
     return {};
 }

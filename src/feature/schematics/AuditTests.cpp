@@ -21,6 +21,7 @@
 #include "feature/common/ValueBox.h"
 #include "feature/schematics/Schematics.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "selftest/SelfTest.h"
 
 namespace br::feature::schematics {
@@ -125,7 +126,7 @@ BR_REGISTER_SELFTEST("schematics.cannon_item", [](Context& ctx) -> ll::coro::Cor
     ctx.check(std::abs(d->value("yaw", 0.f) - 270.f) < .01f, "the barrel rests at 270 degrees, got " + std::to_string(d->value("yaw", 0.f)));
     takeItemsNear(p, std::string(kCannon));
     // broken with drops (as a survival player or an explosion would): the loot table drops it
-    ctx.require(ll::service::getLevel()->destroyBlock(*regionOf(p.dim), bp(p), true, BlockChangeContext{}), "cannon broken");
+    ctx.require(game::destroyBlock(*ll::service::getLevel(), *regionOf(p.dim), bp(p), true, BlockChangeContext{}), "cannon broken");
     co_await ctx.ticks(3);
     auto drops = takeItemsNear(p, std::string(kCannon));
     ctx.require(drops.size() == 1, "the cannon dropped itself once, got " + std::to_string(drops.size()));

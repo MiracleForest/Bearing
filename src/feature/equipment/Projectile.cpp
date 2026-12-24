@@ -49,6 +49,7 @@
 #include "feature/common/Items.h"
 #include "feature/equipment/Equipment.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Log.h"
 #include "mod/Module.h"
 
@@ -218,7 +219,7 @@ bool entityHitAction(Projectile& p, Actor& target, double x, double y, double z)
         if ((id == "minecraft:zombie_villager_v2" || id == "minecraft:zombie_villager") && target.getEffect(18u) != nullptr) {
             VariantParameterList params{};
             params.mSelf = &target;
-            target.executeEvent("villager_converted", params);
+            game::executeActorEvent(target, "villager_converted", params);
             log().info("equipment: a potato cannon cured the zombie villager at {} {} {}", int(std::floor(x)), int(std::floor(y)), int(std::floor(z)));
             return true;
         }
@@ -243,9 +244,19 @@ bool entityHitAction(Projectile& p, Actor& target, double x, double y, double z)
     case E::SuspiciousStew:
         // The SuspiciousStew: the stew's own effects (Bedrock keeps them per aux value)
         if (living) {
+#if BR_LL_VERSION >= 2660
+            // SuspiciousStewType order, duration in game ticks.
+            static constexpr std::pair<int, int> effects[] = {
+                {16, 100}, {8, 120}, {18, 160}, {15, 120}, {19, 200}, {23, 6}, {23, 6},
+                {12, 80}, {10, 160}, {20, 160}, {16, 100}, {15, 240}, {9, 140}
+            };
+            auto aux = static_cast<std::size_t>(p.ammo.getAuxValue());
+            if (aux < std::size(effects)) addEffect(target, effects[aux].first, effects[aux].second, 0);
+#else
             auto const& effects = SuspiciousStewItem::_getStewEffects();
             auto        aux     = static_cast<std::size_t>(p.ammo.getAuxValue());
             if (aux < effects.size()) target.addEffect(effects[aux]);
+#endif
         }
         return false;
     default: return false;
@@ -271,7 +282,7 @@ void stick(Projectile& p, Actor& target) {
     if (auto* e = actorById(p.entity)) {
         VariantParameterList params{};
         params.mSelf = e;
-        e->executeEvent("bearing:stuck", params);
+        game::executeActorEvent(*e, "bearing:stuck", params);
     }
 }
 
@@ -463,7 +474,7 @@ void tickOne(Projectile& p) {
         if (auto* a = actorById(p.entity)) {
             VariantParameterList params{};
             params.mSelf = a;
-            a->executeEvent("bearing:unstuck", params);
+            game::executeActorEvent(*a, "bearing:unstuck", params);
         }
     }
     ce::Vec3f a = p.pos, b{p.pos.x + p.vel.x, p.pos.y + p.vel.y, p.pos.z + p.vel.z};

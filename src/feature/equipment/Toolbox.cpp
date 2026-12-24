@@ -22,6 +22,7 @@
 #include "mc/platform/UUID.h"
 #include "mc/world/PlayerUIContainer.h"
 #include "mc/world/inventory/network/crafting/ItemStackRequestActionCraftHandler.h"
+#include "game/CraftResults.h"
 #include "mc/world/item/ItemInstance.h"
 #include "mc/world/actor/player/Inventory.h"
 #include "mc/world/actor/player/Player.h"
@@ -922,11 +923,19 @@ LL_TYPE_INSTANCE_HOOK(
     ToolboxDyeingCraftHook,
     ll::memory::HookPriority::Normal,
     ItemStackRequestActionCraftHandler,
+#if BR_LL_VERSION >= 2660
+    &ItemStackRequestActionCraftHandler::handleConsume,
+    ItemStackNetResult,
+    ItemStackRequestActionConsume const& action
+) {
+    auto results = br::game::pendingResults(*this);
+#else
     &ItemStackRequestActionCraftHandler::_initCraftResults,
     ItemStackNetResult,
     std::vector<ItemInstance> const& results,
     uchar                            numCrafts
 ) {
+#endif
     try {
         Player& player = mPlayer;
         auto    any    = std::any_of(results.begin(), results.end(), [](ItemInstance const& r) { return !r.isNull() && isToolbox(r.getTypeName()); });
@@ -941,13 +950,22 @@ LL_TYPE_INSTANCE_HOOK(
                 defer([uid] {
                     if (auto* p = playerById(uid)) p->sendInventory(false);
                 });
+#if BR_LL_VERSION >= 2660
+                br::game::updateResults(*this, copy);
+                return origin(action);
+#else
                 return origin(copy, numCrafts);
+#endif
             }
         }
     } catch (std::exception const& e) {
         log().error("equipment: toolbox dyeing failed: {}", e.what());
     }
+#if BR_LL_VERSION >= 2660
+    return origin(action);
+#else
     return origin(results, numCrafts);
+#endif
 }
 
 // `/bearing toolbox lid <pos> <ticks>` (Bearing debug, op): holds a toolbox's lid open as if a player

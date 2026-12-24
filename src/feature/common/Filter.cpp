@@ -25,6 +25,7 @@
 #include "feature/common/FluidRegistry.h"
 #include "feature/common/Items.h"
 #include "feature/common/Recipes.h"
+#include "game/LlCompat.h"
 #include "mod/I18n.h"
 
 namespace br::feature::common::filter {
@@ -239,7 +240,7 @@ void registerBuiltins() {
     });
     simple("not_stackable", [](ItemStack const& s) { return s.getMaxStackSize() <= 1; });
     simple("equipable", [](ItemStack const& s) { return s.isArmorItem() || s.isHumanoidWearableItem(); });
-    simple("furnace_fuel", [](ItemStack const& s) { return FurnaceBlockActor::getBurnDuration(s, 200.0f) > 0; });
+    simple("furnace_fuel", [](ItemStack const& s) { return game::furnaceFuelTicks(s) > 0; });
     simple("washable", [](ItemStack const& s) { return hasRecipe("splashing", s); });
     simple("hauntable", [](ItemStack const& s) { return hasRecipe("haunting", s); });
     simple("crushable", [](ItemStack const& s) { return hasRecipe("crushing", s) || hasRecipe("milling", s); });

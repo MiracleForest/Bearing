@@ -4,12 +4,13 @@
 #   pwsh tools/build.ps1 -Target server     # one platform
 #   pwsh tools/build.ps1 -Tests             # also build and run the unit tests (br-tests)
 #
-# Each platform has its own build dir (build/<target>); outputs land in
+# Each platform and LeviLamina line has its own build dir; the selected build lands in
 #   bin/<target>/Bearing/  (dll, pdb, manifest.json, lang/, behavior_packs/, resource_packs/)
-# Copy that folder to `plugins/` (BDS) or `mods/` (LeviLauncher client).
+# Copy that folder to `mods/` (except `plugins/` on a 26.51 server).
 param(
     [ValidateSet('server', 'client', 'all')][string]$Target = 'all',
     [ValidateSet('release', 'debug')][string]$Mode = 'release',
+    [ValidateSet('26.60.14', '26.51.7')][string]$LeviLamina = '26.60.14',
     [switch]$Tests
 )
 $ErrorActionPreference = 'Stop'
@@ -42,10 +43,14 @@ try {
         if ($pf -and (Test-Path (Join-Path $pf 'Microsoft Visual Studio\18'))) { $vsArgs = @('--vs=2026'); break }
     }
 
+    $variant = $LeviLamina.Substring(0, 5).Replace('.', '_')
+    Copy-Item "locks/$variant.lock" xmake-requires.lock -Force
     $targets = if ($Target -eq 'all') { @('server', 'client') } else { @($Target) }
     foreach ($t in $targets) {
-        Write-Host "==> configuring $t ($Mode)"
-        xmake f -P $root -a x64 -m $Mode -p windows --target_type=$t -o "build/$t" @vsArgs -y
+        # Keep the object paths short for levibuildscript's prelink command line.
+        $dir = "build/$($t[0])$variant"
+        Write-Host "==> configuring $t ($Mode, LeviLamina $LeviLamina)"
+        xmake f -P $root -a x64 -m $Mode -p windows --target_type=$t --levilamina=$LeviLamina -o $dir @vsArgs -y
         if ($LASTEXITCODE) { throw "xmake config failed for $t" }
         Write-Host "==> building $t"
         xmake build -P $root -y Bearing

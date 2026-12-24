@@ -58,6 +58,7 @@
 
 #include "client/Client.h"
 #include "client/guide/Guide.h"
+#include "client/render/TexturedQuad.h"
 #include "feature/common/Items.h"
 #include "mod/Log.h"
 
@@ -261,8 +262,8 @@ int drawSceneParticles(
             float u1 = u0 + 1.f / 8.f, v1 = v0 + 1.f / 2.f;
             glm::vec3 c0 = p - right * h - up * h, c1 = p + right * h - up * h, c2 = p + right * h + up * h, c3 = p - right * h + up * h;
             tess.color(t.r, t.g, t.b, alpha);
-            tess.simpleQuad(Vec3{c0.x, c0.y, c0.z}, Vec2{u0, v1}, Vec3{c1.x, c1.y, c1.z}, Vec2{u1, v1}, Vec3{c2.x, c2.y, c2.z}, Vec2{u1, v0}, Vec3{c3.x, c3.y, c3.z}, Vec2{u0, v0});
-            tess.simpleQuad(Vec3{c3.x, c3.y, c3.z}, Vec2{u0, v0}, Vec3{c2.x, c2.y, c2.z}, Vec2{u1, v0}, Vec3{c1.x, c1.y, c1.z}, Vec2{u1, v1}, Vec3{c0.x, c0.y, c0.z}, Vec2{u0, v1});
+            render::texturedQuad(tess, Vec3{c0.x, c0.y, c0.z}, Vec2{u0, v1}, Vec3{c1.x, c1.y, c1.z}, Vec2{u1, v1}, Vec3{c2.x, c2.y, c2.z}, Vec2{u1, v0}, Vec3{c3.x, c3.y, c3.z}, Vec2{u0, v0});
+            render::texturedQuad(tess, Vec3{c3.x, c3.y, c3.z}, Vec2{u0, v0}, Vec3{c2.x, c2.y, c2.z}, Vec2{u1, v0}, Vec3{c1.x, c1.y, c1.z}, Vec2{u1, v1}, Vec3{c0.x, c0.y, c0.z}, Vec2{u0, v1});
             ++count;
         }
     }

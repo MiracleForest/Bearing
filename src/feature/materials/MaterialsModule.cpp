@@ -45,6 +45,7 @@
 #include "feature/common/Items.h"
 #include "game/Blocks.h"
 #include "game/WorldDb.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/Log.h"
 #include "mod/Module.h"
@@ -128,10 +129,10 @@ Block const* defaultBlock(std::string const& id) { return game::blockWith(id); }
 
 bool toolCanHarvest(BlockInfo const& info, ItemStack const& tool) {
     if (info.tool == Tool::Axe) return true; // cardboard: axeOnly, but no requiresCorrectToolForDrops
-    if (tool.isNull() || !tool.hasTag(VanillaItemTags::Pickaxe())) return false;
+    if (tool.isNull() || !game::itemHasTag(tool, VanillaItemTags::Pickaxe())) return false;
     if (info.tier == Tier::Iron) {
-        return tool.hasTag(VanillaItemTags::IronTier()) || tool.hasTag(VanillaItemTags::DiamondTier())
-            || tool.hasTag(VanillaItemTags::NetheriteTier());
+        return game::itemHasTag(tool, game::ToolTag::IronTier) || game::itemHasTag(tool, game::ToolTag::DiamondTier)
+            || game::itemHasTag(tool, game::ToolTag::NetheriteTier);
     }
     return true;
 }
@@ -338,7 +339,7 @@ ia::Result slabUseOn(ia::UseOnContext const& c) {
     if (mergeAt) {
         // vanilla placement rules: no adventure mode, nobody standing in the block
         AABB box{Vec3{float(mergeAt->x), float(mergeAt->y), float(mergeAt->z)}, Vec3{mergeAt->x + 1.0f, mergeAt->y + 1.0f, mergeAt->z + 1.0f}};
-        if (player.getPlayerGameType() == GameType::Adventure || !region.isUnobstructedByEntities(box, nullptr)) mergeAt.reset();
+        if (player.getPlayerGameType() == GameType::Adventure || !game::canPlaceIn(region, box)) mergeAt.reset();
     }
     if (!mergeAt || !mergeSlab(region, *mergeAt)) return ia::Result::Pass;
     if (!player.isCreative()) {

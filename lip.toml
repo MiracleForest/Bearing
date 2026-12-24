@@ -1,0 +1,89 @@
+format = 4
+id = "github.com/MiracleForest/Bearing"
+version = "0.1.1"
+
+[info]
+name = "Bearing"
+description = "Rotational power, machines and moving contraptions for Minecraft Bedrock Edition"
+tags = ["technology", "game-mechanics", "automation"]
+
+# The default and 26_60 are identical. 26.60.8 introduced side-aware LeviLamina
+# packages. Older clients need the explicit LeviLamina#client dependency.
+
+[[variants.""]]
+side = "server"
+platform = "win-x64"
+preserve = ["mods/Bearing/config/"]
+
+[variants."".deps]
+"github.com/LiteLDev/LeviLamina" = "26.60.*"
+
+[[variants."".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/bearing-server-win-x64-ll26.60.zip"]
+
+[[variants.""]]
+side = "client"
+platform = "win-x64"
+preserve = ["mods/Bearing/config/"]
+
+[variants."".deps]
+"github.com/LiteLDev/LeviLamina" = ">=26.60.8 <26.61.0"
+
+[[variants."".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/bearing-client-win-x64-ll26.60.zip"]
+
+[[variants."26_60"]]
+side = "server"
+platform = "win-x64"
+preserve = ["mods/Bearing/config/"]
+
+[variants."26_60".deps]
+"github.com/LiteLDev/LeviLamina" = "26.60.*"
+
+[[variants."26_60".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/bearing-server-win-x64-ll26.60.zip"]
+
+[[variants."26_60"]]
+side = "client"
+platform = "win-x64"
+preserve = ["mods/Bearing/config/"]
+
+[variants."26_60".deps]
+"github.com/LiteLDev/LeviLamina" = ">=26.60.8 <26.61.0"
+
+[[variants."26_60".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/bearing-client-win-x64-ll26.60.zip"]
+
+# --- 26.51 (Minecraft 1.26.51) --------------------------------------------------------------------
+
+# A LeviLamina 26.51 server loads mods from plugins/ (LeviLamina itself is in plugins/LeviLamina/;
+# only 26.60 moved the mods folder to mods/), so this one entry places the archive into
+# plugins/Bearing/ instead of using an mcmod asset, which always goes into mods/.
+[[variants."26_51"]]
+side = "server"
+platform = "win-x64"
+preserve = ["plugins/Bearing/config/"]
+
+[variants."26_51".deps]
+"github.com/LiteLDev/LeviLamina" = "26.51.*"
+
+[[variants."26_51".assets]]
+type = "zip"
+urls = ["https://{{id}}/releases/download/v{{version}}/bearing-server-win-x64-ll26.51.zip"]
+place = [{ src = "", dest = "plugins/Bearing/" }]
+
+[[variants."26_51"]]
+side = "client"
+platform = "win-x64"
+preserve = ["mods/Bearing/config/"]
+
+[variants."26_51".deps]
+"github.com/LiteLDev/LeviLamina#client" = "26.51.*"
+
+[[variants."26_51".assets]]
+type = "mcmod"
+urls = ["https://{{id}}/releases/download/v{{version}}/bearing-client-win-x64-ll26.51.zip"]

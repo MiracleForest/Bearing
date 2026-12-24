@@ -42,6 +42,7 @@
 #include "feature/tracks/TrainsExt.h"
 #include "feature/trains/Trains.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "game/WorldDb.h"
 #include "mod/I18n.h"
 #include "mod/Log.h"
@@ -762,9 +763,9 @@ void burnFuel(Train& t) {
         auto* con = contraption::find(c.contraption);
         if (!con) continue;
         auto& st   = con->storage();
-        auto  item = st.extractItem([](ItemStack const& s) { return FurnaceBlockActor::getBurnDuration(s, 200) > 0; }, 1, false);
+        auto  item = st.extractItem([](ItemStack const& s) { return game::furnaceFuelTicks(s) > 0; }, 1, false);
         if (item.isNull()) continue;
-        t.fuelTicks += int(FurnaceBlockActor::getBurnDuration(item, 200));
+        t.fuelTicks += int(game::furnaceFuelTicks(item));
         Item const* remainder = item.mItem ? static_cast<Item const*>(item.mItem->mCraftingRemainingItem) : nullptr;
         std::string rest      = remainder ? remainder->mFullName->getString() : std::string();
         if (!rest.empty() && rest.find(':') == std::string::npos) rest = "minecraft:" + rest;

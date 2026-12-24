@@ -52,6 +52,7 @@
 #include "mc/world/level/block/actor/BlockActorRendererId.h"
 
 #include "client/Client.h"
+#include "client/render/TexturedQuad.h"
 #include "core/guide/BlockModel.h"
 #include "mod/Log.h"
 #include "mod/Main.h"
@@ -176,7 +177,11 @@ std::vector<Quad> gameQuads(Tessellator& tess, Block const& block) {
             out.push_back(q);
         }
     }
+#if BR_LL_VERSION >= 2660
+    (void)tess.end(Tessellator::UploadMode::Never, "bearing_discard", SupplementaryFieldAutoGenerationMode::None);
+#else
     tess.clear();
+#endif
     // the game tessellates around the block's centre: move to the block's corner
     float lo = 1e9f;
     for (auto const& q : out)
@@ -238,8 +243,8 @@ std::unique_ptr<mce::Mesh> buildMesh(Tessellator& tess, std::vector<Quad> const&
     auto v2 = [](glm::vec2 const& p) { return Vec2{p.x, p.y}; };
     for (auto const& q : quads) {
         tess.color(q.color.r, q.color.g, q.color.b, q.color.a);
-        tess.simpleQuad(v3(q.pos[0]), v2(q.uv[0]), v3(q.pos[1]), v2(q.uv[1]), v3(q.pos[2]), v2(q.uv[2]), v3(q.pos[3]), v2(q.uv[3]));
-        if (twoSided) tess.simpleQuad(v3(q.pos[3]), v2(q.uv[3]), v3(q.pos[2]), v2(q.uv[2]), v3(q.pos[1]), v2(q.uv[1]), v3(q.pos[0]), v2(q.uv[0]));
+        render::texturedQuad(tess, v3(q.pos[0]), v2(q.uv[0]), v3(q.pos[1]), v2(q.uv[1]), v3(q.pos[2]), v2(q.uv[2]), v3(q.pos[3]), v2(q.uv[3]));
+        if (twoSided) render::texturedQuad(tess, v3(q.pos[3]), v2(q.uv[3]), v3(q.pos[2]), v2(q.uv[2]), v3(q.pos[1]), v2(q.uv[1]), v3(q.pos[0]), v2(q.uv[0]));
     }
     return std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_building", SupplementaryFieldAutoGenerationMode::None));
 }
@@ -287,7 +292,13 @@ void Drawer::light(BlockSource& region, BlockPos const& pos) {
     if (!ci) return;
     auto* lt = ci->getLightTexture();
     if (!lt) return;
-    ActorShaderManager::setupShaderParameters(mCtx.mScreenContext, region, pos, mCtx.mFrameAlpha, false, *lt, mCtx.mLightVolumeManager, Vec2{1.f, 1.f}, Vec4{0.f, 0.f, 0.f, 0.f});
+    ActorShaderManager::setupShaderParameters(
+        mCtx.mScreenContext, region, pos, mCtx.mFrameAlpha, false, *lt, mCtx.mLightVolumeManager,
+        Vec2{1.f, 1.f}, Vec4{0.f, 0.f, 0.f, 0.f}
+#if BR_LL_VERSION >= 2660
+        , shaderpacking::BlockLightingFlags{}
+#endif
+    );
 }
 
 void Drawer::draw(mce::Mesh const& mesh, glm::mat4 const& model) { drawWith(mMaterial, mesh, model); }

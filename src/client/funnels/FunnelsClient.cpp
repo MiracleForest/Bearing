@@ -38,8 +38,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -66,6 +65,7 @@
 #include "mc/world/level/block/actor/BlockActorRendererId.h"
 
 #include "client/Client.h"
+#include "client/render/TexturedQuad.h"
 #include "core/kinetics/RotorModel.h"
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
@@ -201,14 +201,18 @@ mce::Mesh* meshFor(Tessellator& tess, std::string const& geo, std::vector<std::s
             auto b = g->second.bones.find(bone);
             if (b == g->second.bones.end()) continue;
             for (auto const& q : b->second) {
-                tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-                tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+                render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+                render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
                 ++quads;
             }
         }
     }
     if (quads == 0) {
+#if BR_LL_VERSION >= 2660
+        (void)tess.end(Tessellator::UploadMode::Never, "bearing_discard", SupplementaryFieldAutoGenerationMode::None);
+#else
         tess.clear();
+#endif
         return nullptr;
     }
     slot = std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_funnel", SupplementaryFieldAutoGenerationMode::None));
@@ -352,47 +356,20 @@ void renderFunnels(BaseActorRenderContext& ctx) {
 } // namespace
 
 // Chunk meshes: horizontal funnels are drawn by us while the server runs Bearing.
-LL_STATIC_HOOK(
-    FunnelsExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && isFunnelId(block.getTypeName())
+static br::client::render::WorldBlockRegistration const FunnelsExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
+    if (isFunnelId(block.getTypeName())
         && feature::net::client::connected()) {
         int facing = game::intState(block, "bearing:facing").value_or(1);
         if (facing >= 2 && facing <= 5 && funnelModels()) {
-            BlockPos const& rel = iterData.relativePos;
-            BlockPos        pos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z};
+            auto const& pos = at;
             auto&           s = state();
             std::lock_guard lock(s.mutex);
             s.tracked.insert(pos);
-            return std::nullopt;
+            return nullptr;
         }
     }
-    return origin(
-        block,
-        iterData,
-        extraction,
-        worldView,
-        shouldGenerateFaceCulling,
-        visualReference,
-        tintResolver,
-        biomeTintCache,
-        chunkMinPos,
-        checkIgnoreBlockTransforms
-    );
-}
+    return &block;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     FunnelsRenderHook,
@@ -414,7 +391,6 @@ LL_TYPE_INSTANCE_HOOK(
 class FunnelsClientModule {
 public:
     void install() {
-        FunnelsExtractHook::hook();
         FunnelsRenderHook::hook();
         feature::net::client::on("funnels.flap", [](Json const& msg) { onFlap(msg); });
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) {
@@ -423,7 +399,6 @@ public:
         });
     }
     void uninstall() {
-        FunnelsExtractHook::unhook();
         FunnelsRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }

@@ -47,8 +47,7 @@
 #include "mc/client/renderer/texture/TextureUVCoordinateSet.h"
 #include "mc/deps/core/math/Vec2.h"
 #include "mc/deps/core_graphics/enums/PrimitiveMode.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -75,6 +74,7 @@
 
 #include "client/Client.h"
 #include "client/kinetics/KineticsClient.h"
+#include "client/render/TexturedQuad.h"
 #include "core/kinetics/Feedback.h"
 #include "core/kinetics/RotorModel.h"
 #include "core/kinetics/Solver.h"
@@ -216,8 +216,8 @@ mce::Mesh* rotorMesh(Tessellator& tess, KineticSpec const& spec, std::string con
     tess.color(colour[0], colour[1], colour[2], 1.f);
     for (auto const& q : b->second) {
         // both windings: the part is seen from every side while it turns
-        tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-        tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+        render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+        render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
     }
     slot = std::make_unique<mce::Mesh>(
         tess.end(Tessellator::UploadMode::Buffered, "bearing_rotor", SupplementaryFieldAutoGenerationMode::None)
@@ -446,58 +446,20 @@ void renderRotors(BaseActorRenderContext& ctx) {
 } // namespace
 
 // Chunk meshes: kinetic blocks with a rotor are tessellated without their rotating parts.
-LL_STATIC_HOOK(
-    KineticsExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
-    if (visualReference == ClientBlockPipeline::VisualReference::Block) {
+static br::client::render::WorldBlockRegistration const KineticsExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
+    {
         if (auto const* hidden = rotorInfo(block).hidden) {
-            BlockPos const& rel = iterData.relativePos;
-            BlockPos        pos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z};
+            auto const& pos = at;
             {
                 auto&           s = state();
                 std::lock_guard lock(s.mutex);
                 s.tracked.insert(pos);
             }
-            return origin(
-                *hidden,
-                iterData,
-                extraction,
-                worldView,
-                shouldGenerateFaceCulling,
-                visualReference,
-                tintResolver,
-                biomeTintCache,
-                chunkMinPos,
-                checkIgnoreBlockTransforms
-            );
+            return hidden;
         }
     }
-    return origin(
-        block,
-        iterData,
-        extraction,
-        worldView,
-        shouldGenerateFaceCulling,
-        visualReference,
-        tintResolver,
-        biomeTintCache,
-        chunkMinPos,
-        checkIgnoreBlockTransforms
-    );
-}
+    return &block;
+}};
 
 // Block entity pass (opaque): draw the rotating parts.
 LL_TYPE_INSTANCE_HOOK(
@@ -532,7 +494,6 @@ void onSync(SyncListener fn) { state().listeners.push_back(std::move(fn)); }
 class KineticsClientModule {
 public:
     void install() {
-        KineticsExtractHook::hook();
         KineticsRenderHook::hook();
         feature::net::client::on(feature::kinetics::detail::kSyncChannel, [](nlohmann::json const& msg) { onSyncMessage(msg); });
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) {
@@ -541,7 +502,6 @@ public:
         });
     }
     void uninstall() {
-        KineticsExtractHook::unhook();
         KineticsRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }

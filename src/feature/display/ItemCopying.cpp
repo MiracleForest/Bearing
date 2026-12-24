@@ -19,6 +19,7 @@
 #include "mc/world/actor/player/Player.h"
 #include "mc/world/inventory/network/ItemStackNetResult.h"
 #include "mc/world/inventory/network/crafting/ItemStackRequestActionCraftHandler.h"
+#include "game/CraftResults.h"
 #include "mc/world/item/ItemInstance.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/level/Level.h"
@@ -94,11 +95,19 @@ LL_TYPE_INSTANCE_HOOK(
     DisplayItemCopyingCraftHook,
     ll::memory::HookPriority::Normal,
     ItemStackRequestActionCraftHandler,
+#if BR_LL_VERSION >= 2660
+    &ItemStackRequestActionCraftHandler::handleConsume,
+    ItemStackNetResult,
+    ItemStackRequestActionConsume const& action
+) {
+    auto results = br::game::pendingResults(*this);
+#else
     &ItemStackRequestActionCraftHandler::_initCraftResults,
     ItemStackNetResult,
     std::vector<ItemInstance> const& results,
     uchar                            numCrafts
 ) {
+#endif
     namespace d = br::feature::display;
     try {
         Player& player = mPlayer;
@@ -119,13 +128,22 @@ LL_TYPE_INSTANCE_HOOK(
                     copy.front().setUserData(std::move(data));
                 }
                 br::log().info("display: {} copied a written {} onto {} blank one(s)", player.getRealName(), id, c->targets);
+#if BR_LL_VERSION >= 2660
+                br::game::updateResults(*this, copy);
+                return origin(action);
+#else
                 return origin(copy, numCrafts);
+#endif
             }
         }
     } catch (std::exception const& e) {
         br::log().error("display: item copying failed: {}", e.what());
     }
+#if BR_LL_VERSION >= 2660
+    return origin(action);
+#else
     return origin(results, numCrafts);
+#endif
 }
 
 namespace br::feature::display {

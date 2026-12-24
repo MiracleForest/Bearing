@@ -55,6 +55,7 @@
 #include "feature/contraption/Registries.h"
 #include "game/Blocks.h"
 #include "game/WorldDb.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/I18n.h"
 #include "mod/Log.h"
@@ -1223,7 +1224,7 @@ public:
             BlockChangeContext ctx{};
             region->setBlock(bp, *air, kNoUpdates, nullptr, ctx);
         }
-        for (auto const& p : r.blocks) region->updateNeighborsAt(detail::toBlockPos(p));
+        for (auto const& p : r.blocks) game::updateNeighborsAt(*region, detail::toBlockPos(p));
 
         finish(*c);
         auto& ref = *c;
@@ -1310,7 +1311,7 @@ public:
                 // world block is destroyed (dropping, unless noDropWhenContraptionReplaceBlocks)
                 auto const& existing = region->getBlock(bp);
                 if (!existing.isAir()) {
-                    bool unbreakable = existing.getBlockType().getDestroySpeed() < 0;
+                    bool unbreakable = game::destroySpeed(existing) < 0;
                     bool shapeless   = !p.b->collision && detail::collisionOf(*region, p.target).has_value();
                     ok               = !unbreakable && !shapeless;
                     std::string const existingId = existing.getTypeName();
@@ -1327,7 +1328,7 @@ public:
                             container->removeAllItems();
                         }
                         BlockChangeContext destroyCtx{};
-                        level->destroyBlock(*region, bp, shouldDrop, destroyCtx);
+                        game::destroyBlock(*level, *region, bp, shouldDrop, destroyCtx);
                     }
                 }
             }
@@ -1391,7 +1392,7 @@ public:
             placedAt.push_back(p.target);
             ++placed;
         }
-        for (auto const& p : placedAt) region->updateNeighborsAt(detail::toBlockPos(p));
+        for (auto const& p : placedAt) game::updateNeighborsAt(*region, detail::toBlockPos(p));
         for (auto const& g : c.mGlue) {
             addGlue(c.mDim, cc::transformBox(g, [&](cc::Pos const& p) { return c.mTransform.placeBlock(p); }));
         }
@@ -1671,6 +1672,7 @@ bool isDisplayActor(::Actor const& actor) {
 
 // ---- display entity hook: our falling blocks never fall; orphans (from a saved world) vanish --
 
+#if BR_LL_VERSION < 2660
 LL_TYPE_INSTANCE_HOOK(
     DisplayTickHook,
     ll::memory::HookPriority::Normal,
@@ -1685,6 +1687,7 @@ LL_TYPE_INSTANCE_HOOK(
     }
     origin(delegate);
 }
+#endif
 
 // (the server-side tick of the actor itself: landing would place the block. Client-side actors
 // keep their tick, which interpolates their position.)
@@ -1702,6 +1705,7 @@ LL_TYPE_INSTANCE_HOOK(
     origin();
 }
 
+#if BR_LL_VERSION < 2660
 // (the falling block system ticks them through here; landing would place the block)
 LL_TYPE_STATIC_HOOK(
     DisplaySystemHook,
@@ -1721,6 +1725,7 @@ LL_TYPE_STATIC_HOOK(
     }
     origin(entity, owner, onLand);
 }
+#endif
 
 // Crash safety: display entities are never written to the world. Contraptions are saved in our
 // own DB and their displays are spawned again after a load, so a world saved while blocks were
@@ -1742,16 +1747,20 @@ class EngineModule {
 public:
     void install() {
         DisplaySaveHook::hook();
+#if BR_LL_VERSION < 2660
         DisplayTickHook::hook();
         DisplaySystemHook::hook();
+#endif
         DisplayActorTickHook::hook();
         Engine::get().install();
     }
     void uninstall() {
         Engine::get().uninstall();
         DisplayActorTickHook::unhook();
+#if BR_LL_VERSION < 2660
         DisplaySystemHook::unhook();
         DisplayTickHook::unhook();
+#endif
         DisplaySaveHook::unhook();
     }
 };

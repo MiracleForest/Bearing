@@ -42,8 +42,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -72,6 +71,7 @@
 #include "mc/world/level/block/actor/BlockActorRendererId.h"
 
 #include "client/Client.h"
+#include "client/render/TexturedQuad.h"
 #include "core/kinetics/RotorModel.h"
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
@@ -190,8 +190,8 @@ mce::Mesh* cubeMesh(Tessellator& tess, int slot) {
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, 1.f);
     auto quad = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
-        tess.simpleQuad(a, Vec2{u0, v0}, b, Vec2{u0, v1}, c, Vec2{u1, v1}, d, Vec2{u1, v0});
-        tess.simpleQuad(d, Vec2{u1, v0}, c, Vec2{u1, v1}, b, Vec2{u0, v1}, a, Vec2{u0, v0});
+        render::texturedQuad(tess, a, Vec2{u0, v0}, b, Vec2{u0, v1}, c, Vec2{u1, v1}, d, Vec2{u1, v0});
+        render::texturedQuad(tess, d, Vec2{u1, v0}, c, Vec2{u1, v1}, b, Vec2{u0, v1}, a, Vec2{u0, v0});
     };
     quad({0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}); // up
     quad({0, 0, 0}, {1, 0, 0}, {1, 0, 1}, {0, 0, 1}); // down
@@ -297,8 +297,8 @@ mce::Mesh* handleMesh(Tessellator& tess, std::string const& bone) {
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, 1.f);
     for (auto const& q : b->second) {
-        tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-        tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+        render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+        render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
     }
     slot = std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_valve_handle", SupplementaryFieldAutoGenerationMode::None));
     return slot.get();
@@ -414,36 +414,20 @@ void reset() {
 
 // Chunk meshes: glass pipes lose their static fluid (a world with glass pipes runs Bearing, whose
 // server sends the flows drawn here).
-LL_STATIC_HOOK(
-    PipesExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
+static br::client::render::WorldBlockRegistration const PipesExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
     Block const* use = &block;
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && block.getTypeName() == kGlassPipe) {
+    if (block.getTypeName() == kGlassPipe) {
         if (auto const* hidden = withoutFluid(block)) use = hidden;
-    } else if (visualReference == ClientBlockPipeline::VisualReference::Block && block.getTypeName() == kValve) {
+    } else if (block.getTypeName() == kValve) {
         if (auto const* hidden = withoutHandle(block)) {
             use                 = hidden;
-            BlockPos const& rel = iterData.relativePos;
             auto&           s   = state();
             std::lock_guard lock(s.mutex);
-            s.valvesSeen.insert({chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z});
+            s.valvesSeen.insert({at.x, at.y, at.z});
         }
     }
-    return origin(*use, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
-}
+    return use;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     PipesRenderHook,
@@ -465,14 +449,12 @@ LL_TYPE_INSTANCE_HOOK(
 class PipesClientModule {
 public:
     void install() {
-        PipesExtractHook::hook();
         PipesRenderHook::hook();
         feature::net::client::on("pipes.glass", [](Json const& msg) { onGlass(msg); });
         feature::net::client::on("pipes.valve", [](Json const& msg) { onValve(msg); });
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) { reset(); });
     }
     void uninstall() {
-        PipesExtractHook::unhook();
         PipesRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
         reset();

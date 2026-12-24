@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <memory>
 
 #include "ll/api/memory/Hook.h"
 #include "ll/api/service/Bedrock.h"
@@ -35,6 +36,7 @@
 #include "mc/world/effect/EffectDuration.h"
 #include "mc/world/effect/MobEffectInstance.h"
 #include "mc/world/item/Item.h"
+#include "mc/world/item/enchanting/EnchantUtils.h"
 #include "mc/world/item/ItemStack.h"
 #include "mc/world/level/BlockPos.h"
 #include "mc/world/level/Level.h"
@@ -179,7 +181,10 @@ void setModifier(Player& p, Attribute const& attr, char const* uuid, char const*
     if (!inst) return;
     auto id = mce::UUID::fromString(uuid);
     inst->removeModifier(id, m.mContext);
-    if (amount != 0) inst->addModifier(AttributeModifier(id, name, amount, op, AttributeOperands::OperandCurrent, false), m.mContext);
+    if (amount != 0) {
+        auto modifier = std::make_shared<AttributeModifier>(id, name, amount, op, AttributeOperands::OperandCurrent, false);
+        inst->addModifier(modifier, m.mContext);
+    }
 }
 
 /// The ClientEvents#getFogDensity as a fog layer (`assets/pack/rp/fogs/`): the diving helmet
@@ -522,9 +527,32 @@ void uninstallBacktanks() {
 
 // The netherite diving gear is ArmorMaterials.NETHERITE (toughness 3 per piece); Bedrock's
 // data-driven wearables have protection only.
+#if BR_LL_VERSION >= 2660
+LL_TYPE_INSTANCE_HOOK(EquipmentToughnessHook, ll::memory::HookPriority::Normal, Mob,
+                      &Mob::getDamageAfterArmorReduction, float, ActorDamageSource const& source, float damage) {
+    auto reduced = origin(source, damage);
+    if (reduced <= 0 || reduced >= damage) return reduced;
+    auto bonus = br::feature::equipment::netheriteToughness(*this);
+    if (!bonus) return reduced;
+    // Apply only the difference contributed by the diving gear, retaining vanilla
+    // damage bypasses and the toughness of any other armour the mob wears.
+    using SharedTypes::Legacy::ArmorSlot;
+    int base = 0;
+    for (auto slot : {ArmorSlot::Head, ArmorSlot::Torso, ArmorSlot::Legs, ArmorSlot::Feet}) {
+        auto const& stack = getArmor(slot);
+        if (stack.mItem) base += stack.mItem->getToughnessValue();
+    }
+    float armor = static_cast<float>(getArmorValue());
+    auto protection = [&](int toughness) {
+        return std::min(20.f, std::max(armor * .2f, armor - damage / (2.f + toughness * .25f)));
+    };
+    return std::max(0.f, reduced - damage * (protection(base + bonus) - protection(base)) / 25.f);
+}
+#else
 LL_TYPE_INSTANCE_HOOK(EquipmentToughnessHook, ll::memory::HookPriority::Normal, Mob, &Mob::getToughnessValue, int) {
     return origin() + br::feature::equipment::netheriteToughness(*this);
 }
+#endif
 
 namespace br::feature::equipment {
 bool hasAquaAffinityHelmet(Actor const& a) {
@@ -533,6 +561,18 @@ bool hasAquaAffinityHelmet(Actor const& a) {
 }
 } // namespace br::feature::equipment
 
+#if BR_LL_VERSION >= 2660
+LL_TYPE_INSTANCE_HOOK(EquipmentAquaProgressHook, ll::memory::HookPriority::Normal, Player,
+                      &Player::getDestroyProgress, float, Block const& block) {
+    float progress = origin(block);
+    if (!br::feature::equipment::hasAquaAffinityHelmet(*this)
+        || !isUnderLiquid(SharedTypes::v1_26_20::MaterialType::Water)) return progress;
+    using SharedTypes::Legacy::ArmorSlot;
+    for (auto slot : {ArmorSlot::Head, ArmorSlot::Torso, ArmorSlot::Legs, ArmorSlot::Feet})
+        if (EnchantUtils::getEnchantLevel(Enchant::Type::AquaAffinity, getArmor(slot)) > 0) return progress;
+    return progress * 5.f;
+}
+#else
 namespace {
 /// The DivingHelmetItem#getEnchantmentLevel: the helmets have Aqua Affinity I built in, so a
 /// wearer under water digs at the normal speed. Bedrock's destroy speed reads whether the armour
@@ -554,17 +594,22 @@ LL_STATIC_HOOK(EquipmentAquaProgressHook, ll::memory::HookPriority::Normal, &Pla
     giveAquaAffinity(ctx);
     return origin(ctx);
 }
+#endif
 
 namespace br::feature::equipment {
 int  netheriteToughness(Actor const& a) { return kNetheriteToughness * netheritePieces(a); }
 void hookToughness(bool on) {
     if (on) {
         EquipmentToughnessHook::hook();
+#if BR_LL_VERSION < 2660
         EquipmentAquaSpeedHook::hook();
+#endif
         EquipmentAquaProgressHook::hook();
     } else {
         EquipmentAquaProgressHook::unhook();
+#if BR_LL_VERSION < 2660
         EquipmentAquaSpeedHook::unhook();
+#endif
         EquipmentToughnessHook::unhook();
     }
 }

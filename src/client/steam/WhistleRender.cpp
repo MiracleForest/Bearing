@@ -35,8 +35,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -67,6 +66,7 @@
 #include "mc/world/level/block/actor/BlockActorRendererId.h"
 
 #include "client/Client.h"
+#include "client/render/TexturedQuad.h"
 #include "core/kinetics/RotorModel.h"
 #include "feature/net/Net.h"
 #include "game/Blocks.h"
@@ -167,8 +167,8 @@ mce::Mesh* mouthMesh(Tessellator& tess, std::string const& bone) {
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, 1.f);
     for (auto const& q : b->second) {
-        tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-        tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+        render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+        render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
     }
     slot = std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_whistle_mouth", SupplementaryFieldAutoGenerationMode::None));
     return slot.get();
@@ -280,34 +280,18 @@ void reset() {
 } // namespace
 
 // Chunk meshes: whistles lose their mouth (drawn and moved above).
-LL_STATIC_HOOK(
-    WhistleExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
+static br::client::render::WorldBlockRegistration const WhistleExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
     Block const* use = &block;
-    if (visualReference == ClientBlockPipeline::VisualReference::Block && block.getTypeName() == kWhistle) {
+    if (block.getTypeName() == kWhistle) {
         if (auto const* hidden = withoutMouth(block)) {
             use                 = hidden;
-            BlockPos const& rel = iterData.relativePos;
             auto&           s   = state();
             std::lock_guard lock(s.mutex);
-            s.seen.insert({chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z});
+            s.seen.insert({at.x, at.y, at.z});
         }
     }
-    return origin(*use, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
-}
+    return use;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     WhistleRenderHook,
@@ -329,13 +313,11 @@ LL_TYPE_INSTANCE_HOOK(
 class WhistleClientModule {
 public:
     void install() {
-        WhistleExtractHook::hook();
         WhistleRenderHook::hook();
         feature::net::client::on("steam.whistles", [](Json const& msg) { onWhistles(msg); });
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) { reset(); });
     }
     void uninstall() {
-        WhistleExtractHook::unhook();
         WhistleRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
         reset();

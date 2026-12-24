@@ -50,7 +50,9 @@
 #include "feature/bearings/Bearings.h"
 #include "feature/common/BlockData.h"
 #include "feature/contraption/Contraption.h"
+#include "mc/server/commands/Command.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Commands.h"
 #include "mod/Config.h"
 #include "mod/I18n.h"
@@ -81,6 +83,16 @@ struct ReplaceInCommandBlocksParams {
 };
 
 namespace {
+
+void writeCommand(BaseCommandBlock& base, BlockSource& region, BlockPos const& pos, std::string const& command) {
+#if BR_LL_VERSION >= 2660
+    base.mCompiledCommand.reset();
+    *base.mCommand = command;
+    base.mSuccessCount = 0;
+#else
+    base.setCommand(region, pos, command);
+#endif
+}
 
 namespace bd = common::blockdata;
 namespace ct = contraption;
@@ -217,7 +229,7 @@ int cloneBlocks(BlockSource& region, int dim, Area const& src, BlockPos const& d
         }
         if (s->data) bd::put(GP{dim, s->target.x, s->target.y, s->target.z}, *s->data);
     }
-    for (auto it = all.rbegin(); it != all.rend(); ++it) region.updateNeighborsAt((*it)->target);
+    for (auto it = all.rbegin(); it != all.rend(); ++it) game::updateNeighborsAt(region, (*it)->target);
     return pastes;
 }
 
@@ -303,7 +315,7 @@ int replaceInCommandBlocks(
                 if (command.find(toReplace) != std::string::npos) ++count;
                 auto replaced = std::regex_replace(command, pattern, replaceWith);
                 if (replaced == command) continue;
-                base.setCommand(region, p, replaced);
+                writeCommand(base, region, p, replaced);
                 be->refresh(region);
             }
         }
@@ -522,8 +534,8 @@ BR_REGISTER_SELFTEST("integration.replace_in_command_blocks", [](Context& ctx) -
     ctx.require(be2 && be2->getType() == BlockActorType::CommandBlock, "the second one too");
     auto& cb  = *static_cast<CommandBlockActor&>(*be).mBaseCB;
     auto& cb2 = *static_cast<CommandBlockActor&>(*be2).mBaseCB;
-    cb.setCommand(region, game::blockPos(p), "say hello hello");
-    cb2.setCommand(region, game::blockPos(at(p, 2, 0, 0)), "say bye");
+    writeCommand(cb, region, game::blockPos(p), "say hello hello");
+    writeCommand(cb2, region, game::blockPos(at(p, 2, 0, 0)), "say bye");
 
     Area area{game::blockPos(p), game::blockPos(at(p, 2, 0, 0))};
     int  n = replaceInCommandBlocks(region, area, "hello", "world");

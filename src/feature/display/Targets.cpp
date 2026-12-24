@@ -69,7 +69,12 @@ void writeSign(BlockSource& region, GlobalPos const& pos, int line, Lines const&
         while (!current.empty() && current.back().empty()) current.pop_back();
         std::string joined;
         for (std::size_t i = 0; i < current.size(); ++i) joined += (i ? "\n" : "") + current[i];
+#if BR_LL_VERSION >= 2660
+        auto side = text == sign.mTextFront.get() ? SignTextSide::Front : SignTextSide::Back;
+        sign.setMessageForServerScripingOnly(side, joined, {});
+#else
         text->setMessage(joined);
+#endif
         changed = true;
     }
     if (changed) be->refresh(region);

@@ -159,6 +159,24 @@ void markCommandRemovals(std::size_t before) {
     for (std::size_t i = before; i < s.removals.size(); ++i) s.commandDestroyed.insert(s.removals[i].pos);
 }
 
+#if BR_LL_VERSION >= 2660
+LL_TYPE_INSTANCE_HOOK(
+    BeltsSetBlockCommandHook,
+    ll::memory::HookPriority::Normal,
+    Command,
+    &Command::run,
+    void,
+    ::CommandOrigin const& cmdOrigin,
+    ::CommandOutput&       output
+) {
+    if (getCommandName() != "setblock"
+        || static_cast<SetBlockCommand const&>(static_cast<Command const&>(*this)).mMode != SetBlockCommand::SetBlockMode::Destroy)
+        return origin(cmdOrigin, output);
+    std::size_t before = state().removals.size();
+    origin(cmdOrigin, output);
+    markCommandRemovals(before);
+}
+#else
 LL_TYPE_INSTANCE_HOOK(
     BeltsSetBlockCommandHook,
     ll::memory::HookPriority::Normal,
@@ -173,6 +191,7 @@ LL_TYPE_INSTANCE_HOOK(
     origin(cmdOrigin, output);
     markCommandRemovals(before);
 }
+#endif
 
 LL_TYPE_INSTANCE_HOOK(
     BeltsFillCommandHook,

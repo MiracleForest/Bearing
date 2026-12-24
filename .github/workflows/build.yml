@@ -12,6 +12,16 @@ jobs:
       fail-fast: false
       matrix:
         target_type: [server, client]
+        # One build per supported LeviLamina line; the lip variant has the same name.
+        variant: ["26_60", "26_51"]
+        include:
+          - variant: "26_60"
+            levilamina: 26.60.14
+            line: "26.60"
+          - variant: "26_51"
+            levilamina: 26.51.7
+            line: "26.51"
+    name: build (${{ matrix.target_type }}, LeviLamina ${{ matrix.levilamina }})
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -24,9 +34,9 @@ jobs:
         with:
           path: |
             ~/AppData/Local/.xmake
-          key: xmake-${{ matrix.target_type }}-${{ hashFiles('xmake.lua', 'xmake-requires.lock') }}
+          key: xmake-${{ matrix.variant }}-${{ matrix.target_type }}-${{ hashFiles('xmake.lua', 'locks/*.lock') }}
           restore-keys: |
-            xmake-${{ matrix.target_type }}-
+            xmake-${{ matrix.variant }}-${{ matrix.target_type }}-
 
       # The action's release lookup fails intermittently on the runners ("GitHub release for
       # LLVM 22 was not found"); retry once before failing the job.
@@ -45,11 +55,15 @@ jobs:
 
       - run: git config --global core.longpaths true
 
+      - name: Pin the packages of this LeviLamina line
+        shell: pwsh
+        run: Copy-Item locks/${{ matrix.variant }}.lock xmake-requires.lock
+
       - run: xmake repo -u
 
       - name: Build
         shell: pwsh
-        run: pwsh tools/build.ps1 -Target ${{ matrix.target_type }}
+        run: pwsh tools/build.ps1 -Target ${{ matrix.target_type }} -LeviLamina ${{ matrix.levilamina }}
 
       - name: Dump xmake package install logs
         if: failure()
@@ -66,6 +80,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ github.event.repository.name }}-${{ github.sha }}-${{ matrix.target_type }}-windows-x64
+          name: ${{ github.event.repository.name }}-${{ github.sha }}-${{ matrix.target_type }}-win-x64-ll${{ matrix.line }}
           path: |
             bin/${{ matrix.target_type }}/Bearing/
+          if-no-files-found: error

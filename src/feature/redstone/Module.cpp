@@ -41,6 +41,7 @@
 #include "feature/redstone/RedstoneLink.h"
 #include "game/Blocks.h"
 #include "game/WorldDb.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/I18n.h"
 #include "mod/Log.h"
@@ -292,7 +293,7 @@ void redstonePlaced(ia::PlaceContext const& c) {
         // The reference design refuses the placement: give the block back
         if (auto level = ll::service::getLevel()) {
             BlockChangeContext ctx{};
-            level->destroyBlock(region, target, !player.isCreative(), ctx);
+            game::destroyBlock(*level, region, target, !player.isCreative(), ctx);
         }
         return;
     }
@@ -468,7 +469,7 @@ private:
                 untrack(pos);
                 if (level) {
                     BlockChangeContext ctx{};
-                    level->destroyBlock(*region, game::blockPos(pos), true, ctx);
+                    game::destroyBlock(*level, *region, game::blockPos(pos), true, ctx);
                 }
             }
         }

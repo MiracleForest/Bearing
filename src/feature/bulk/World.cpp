@@ -33,6 +33,10 @@
 #include "mc/world/level/storage/loot/LootTableContext.h"
 #include "mc/world/level/storage/loot/functions/LootItemFunction.h"
 #include "mc/world/level/storage/loot/functions/LootingEnchantFunction.h"
+#if BR_LL_VERSION >= 2660
+#include "mc/world/level/storage/loot/LootPool.h"
+#include "mc/world/level/storage/loot/entries/LootItem.h"
+#endif
 #include "mc/world/item/crafting/Recipes.h"
 #include "mc/world/level/BlockPos.h"
 #include "mc/world/level/BlockSource.h"
@@ -166,8 +170,8 @@ int lootingBoosts() { return gLootingBoosts; }
 
 // The crushingIsFortunate: the drops of an entity killed by crushing wheels roll with
 // looting level 2 (LootingEnchantFunction: count += round(level * uniform(min, max))). The game
-// runs a looting function through applyPreVersion (older loot tables) or the base apply26U5 (it
-// has no override of its own): both are hooked, the boost is added once.
+// runs a looting function through applyPreVersion or apply26U5 on 26.51. On 26.60 the
+// LootingEnchantFunction overrides are not exported, so match the drops of the completed pool.
 namespace {
 bool boostLooting(LootItemFunction& fn, ItemStackBase& item, Random& random, LootTableContext& context) {
     (void)context;
@@ -182,9 +186,46 @@ bool boostLooting(LootItemFunction& fn, ItemStackBase& item, Random& random, Loo
     ++gLootingBoosts;
     return true;
 }
+#if BR_LL_VERSION < 2660
 thread_local bool gBoosted = false;
+#endif
 } // namespace
 
+#if BR_LL_VERSION >= 2660
+LL_TYPE_INSTANCE_HOOK(
+    CrushingLootingHook,
+    ll::memory::HookPriority::Normal,
+    LootPool,
+    &LootPool::addRandomItems,
+    void,
+    std::vector<ItemStack>& result,
+    Random&                 random,
+    LootTableContext&       context
+) {
+    auto const first = result.size();
+    origin(result, random, context);
+    if (!gCrushKillTick || currentTick() + 1 - gCrushKillTick > 1) return;
+    for (auto i = first; i < result.size(); ++i) {
+        auto& stack = result[i];
+        for (auto const& entry : mEntries.get()) {
+            if (!entry || entry->getEntryType() != LootPoolEntry::EntryType::LootItem) continue;
+            auto const& loot = static_cast<LootItem const&>(*entry);
+            if (loot.mItem != stack.mItem.get()) continue;
+            bool boosted = false;
+            for (auto const& fn : loot.mFunctions.get()) {
+                if (fn && boostLooting(*fn, stack, random, context)) {
+                    boosted = true;
+                    break;
+                }
+            }
+            if (boosted) break;
+        }
+    }
+}
+
+void installLootingHook() { CrushingLootingHook::hook(); }
+void uninstallLootingHook() { CrushingLootingHook::unhook(); }
+#else
 LL_TYPE_INSTANCE_HOOK(
     CrushingLootingHook,
     ll::memory::HookPriority::Normal,
@@ -223,6 +264,7 @@ void uninstallLootingHook() {
     CrushingLootingHook::unhook();
     CrushingLootingHook26::unhook();
 }
+#endif
 
 Actor* entityById(std::int64_t uniqueId) {
     if (!uniqueId) return nullptr;

@@ -1,9 +1,10 @@
 # AGENTS.md
 
 Bearing is a LeviLamina native mod that adds rotational power, machines and moving contraptions to
-Minecraft Bedrock Edition. It targets MC **1.26.51** / LeviLamina **26.51.7**, builds with
+Minecraft Bedrock Edition. It targets MC **1.26.60** / LeviLamina **26.60.14** by default and
+MC **1.26.51** / LeviLamina **26.51.7** with `-LeviLamina 26.51.7`. It builds with
 xmake + clang-cl on Windows x64, and runs on **both** the dedicated server (BDS) and the client
-(local worlds through LeviLauncher). One code base, two builds (`--target_type=server|client`).
+(local worlds through LeviLauncher). One code base, two builds per line (`--target_type=server|client`).
 
 The behaviour reference is `docs/SPEC.md`. Write it (blocks, items, mechanics, every screen, config,
 commands, strings) before the first feature unit, and read it before working on a unit.
@@ -155,7 +156,8 @@ pwsh -NoProfile -File tools/e2e/client/run.ps1 -Scenario smoke       # headless 
 
 - `git config --global core.longpaths true` is required (long LeviLamina header paths).
 - `clang-cl` must be on PATH (`C:\Program Files\LLVM\bin`).
-- `xmake-requires.lock` is committed; it holds entries for both target types.
+- `tools/build.ps1` copies the selected `locks/26_60.lock` or `locks/26_51.lock` to the ignored
+  `xmake-requires.lock`. Both locks cover both sides. Use `BR_LL_VERSION` (2660 or 2651) for guards.
 - In game: `/bearing selftest ["glob"]` (op or server console). Quote globs: `bearing selftest "<unit>.*"`.
   Output lines: `SELFTEST PASS <name>`, `SELFTEST FAIL <name>: <reason>`, `SELFTEST DONE pass=<N> fail=<M>`.
 - Log contract: `Bearing enabled` on enable; `Bearing world ready` when a world is available.
@@ -164,12 +166,12 @@ pwsh -NoProfile -File tools/e2e/client/run.ps1 -Scenario smoke       # headless 
   waits for them. Headless input (Be.D.D.) is the default: the game runs in the
   background and never takes the real mouse/keyboard.
 
-Deploying by hand: copy `bin/server/Bearing` to `<BDS>/plugins/`, or `bin/client/Bearing` to
-`%APPDATA%\levilauncher.exe\versions\1.26.51.01\mods\`.
+Deploying by hand: copy `bin/server/Bearing` to `<BDS>/mods/` (`<BDS>/plugins/` on 26.51),
+or `bin/client/Bearing` to `%APPDATA%\levilauncher.exe\versions\<instance>\mods\`.
 
 ## Bedrock / LeviLamina rules (learned the hard way)
 
-- Headers: `%LOCALAPPDATA%\.xmake\packages\l\levilamina\26.51.7\<hash>\include\{ll,mc}` (one hash per
+- Headers: `%LOCALAPPDATA%\.xmake\packages\l\levilamina\<version>\<hash>\include\{ll,mc}` (one hash per
   target type). Check them before guessing a name or signature.
 - Callable: `MCAPI`, `MCFOLD`, `MCTAPI`, unmarked `virtual`. **Never** `MCNAPI`. `ll::TypedStorage`
   members are fields (`.get()`, `*`, `->`). Packets without an MCAPI constructor are created with

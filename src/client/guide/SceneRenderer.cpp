@@ -63,6 +63,7 @@
 #include "client/guide/Guide.h"
 #include "client/guide/GuideConfig.h"
 #include "client/screen/Screen.h"
+#include "client/render/TexturedQuad.h"
 #include "core/kinetics/RotorModel.h"
 #include "core/guide/BlockModel.h"
 #include "feature/common/Items.h"
@@ -192,8 +193,8 @@ void emitQuads(Tessellator& tess, std::vector<cp::Quad> const& quads, float alph
         auto  uv = [&](cp::V2 const& t) { return Vec2{u0 + (u1 - u0) * t[0], v0 + (v1 - v0) * t[1]}; };
         auto  at = [&](cp::V3 const& p) { return Vec3{p[0] + o.x, p[1] + o.y, p[2] + o.z}; };
         tess.color(q.shade, q.shade, q.shade, alpha);
-        tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-        tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+        render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+        render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
     }
 }
 
@@ -249,8 +250,8 @@ mce::Mesh* fluidMesh(Tessellator& tess, std::string const& id, int step, FluidCo
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     auto quad = [&](std::array<Vec3, 4> const& v, std::array<Vec2, 4> const& t, float shade) {
         tess.color(r * shade, g * shade, b * shade, alpha);
-        tess.simpleQuad(v[0], t[0], v[1], t[1], v[2], t[2], v[3], t[3]);
-        tess.simpleQuad(v[3], t[3], v[2], t[2], v[1], t[1], v[0], t[0]);
+        render::texturedQuad(tess, v[0], t[0], v[1], t[1], v[2], t[2], v[3], t[3]);
+        render::texturedQuad(tess, v[3], t[3], v[2], t[2], v[1], t[1], v[0], t[0]);
     };
     // the surface and the bottom
     quad(top, {uv(0, 0), uv(1, 0), uv(1, 1), uv(0, 1)}, 1.f);
@@ -300,8 +301,8 @@ mce::Mesh* rotorMesh(Tessellator& tess, fk::KineticSpec const& spec, std::string
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, stepAlpha(step));
     for (auto const& q : b->second) {
-        tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-        tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+        render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+        render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
     }
     slot = std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_guide_rotor", SupplementaryFieldAutoGenerationMode::None));
     return slot.get();
@@ -432,7 +433,12 @@ bool appendBlock(Tessellator& tess, cp::BlockDef const& def, Block const& block,
     auto* bt = guideTessellator();
     if (!bt) return false;
     tess.resetTransform(true);
+#if BR_LL_VERSION >= 2660
+    tess.mTransformMatrix.get() = glm::translate(glm::mat4{1.f}, glm::vec3{x, y, z});
+    tess.mApplyTransform = true;
+#else
     tess.addTranslation(Vec3{x, y, z});
+#endif
     tess.color(1.f, 1.f, 1.f, 1.f);
     bt->appendTessellatedBlock(tess, block);
     tess.resetTransform(true);

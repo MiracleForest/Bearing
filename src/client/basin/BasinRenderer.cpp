@@ -41,8 +41,7 @@
 #include "mc/client/renderer/SupplementaryFieldAutoGenerationMode.h"
 #include "mc/client/renderer/Tessellator.h"
 #include "mc/client/renderer/block/BlockGraphics.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/PipelineError.h"
-#include "mc/client/renderer/block/tessellation_pipeline/client_block_pipeline/WorldExtractorStep.h"
+#include "client/render/WorldBlock.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderDispatcher.h"
 #include "mc/client/renderer/blockactor/BlockActorRenderer.h"
 #include "mc/client/renderer/blockactor/MovingBlockActorRenderer.h"
@@ -70,6 +69,7 @@
 
 #include "client/Client.h"
 #include "client/render/WorldItems.h"
+#include "client/render/TexturedQuad.h"
 #include "core/basin/BasinLogic.h"
 #include "core/kinetics/RotorModel.h"
 #include "feature/common/Items.h"
@@ -172,8 +172,8 @@ mce::Mesh* boneMesh(Tessellator& tess, std::string const& model, std::string con
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, 1.f);
     for (auto const& q : b->second) {
-        tess.simpleQuad(at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
-        tess.simpleQuad(at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
+        render::texturedQuad(tess, at(q.pos[0]), uv(q.uv[0]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[3]), uv(q.uv[3]));
+        render::texturedQuad(tess, at(q.pos[3]), uv(q.uv[3]), at(q.pos[2]), uv(q.uv[2]), at(q.pos[1]), uv(q.uv[1]), at(q.pos[0]), uv(q.uv[0]));
     }
     slot = std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_basin", SupplementaryFieldAutoGenerationMode::None));
     return slot.get();
@@ -191,8 +191,8 @@ mce::Mesh* fluidMesh(Tessellator& tess, std::string const& texture) {
     float v0 = tex._v0 + (tex._v1 - tex._v0) * a, v1 = tex._v0 + (tex._v1 - tex._v0) * b;
     tess.begin(Tessellator::DebugContextCallback{}, mce::PrimitiveMode::QuadList, 0, false);
     tess.color(1.f, 1.f, 1.f, 1.f);
-    tess.simpleQuad(Vec3{a, 0, a}, Vec2{u0, v0}, Vec3{a, 0, b}, Vec2{u0, v1}, Vec3{b, 0, b}, Vec2{u1, v1}, Vec3{b, 0, a}, Vec2{u1, v0});
-    tess.simpleQuad(Vec3{b, 0, a}, Vec2{u1, v0}, Vec3{b, 0, b}, Vec2{u1, v1}, Vec3{a, 0, b}, Vec2{u0, v1}, Vec3{a, 0, a}, Vec2{u0, v0});
+    render::texturedQuad(tess, Vec3{a, 0, a}, Vec2{u0, v0}, Vec3{a, 0, b}, Vec2{u0, v1}, Vec3{b, 0, b}, Vec2{u1, v1}, Vec3{b, 0, a}, Vec2{u1, v0});
+    render::texturedQuad(tess, Vec3{b, 0, a}, Vec2{u1, v0}, Vec3{b, 0, b}, Vec2{u1, v1}, Vec3{a, 0, b}, Vec2{u0, v1}, Vec3{a, 0, a}, Vec2{u0, v0});
     slot = std::make_unique<mce::Mesh>(tess.end(Tessellator::UploadMode::Buffered, "bearing_basin_fluid", SupplementaryFieldAutoGenerationMode::None));
     return slot.get();
 }
@@ -487,29 +487,13 @@ void reset() {
 } // namespace
 
 // Chunk meshes: remember the unit's blocks; burners lose their head (drawn here instead).
-LL_STATIC_HOOK(
-    BasinExtractHook,
-    ll::memory::HookPriority::Normal,
-    &ClientBlockPipeline::WorldExtractorStep::extractCustomBlock,
-    std::optional<ClientBlockPipeline::PipelineError>,
-    Block const&                                                       block,
-    ClientBlockPipeline::WorldExtractorStep::BlockIterationData const& iterData,
-    ClientBlockPipeline::WorldExtractorStep::ExtractionData&           extraction,
-    ClientBlockPipeline::WorldView::Interface*                         worldView,
-    bool                                                               shouldGenerateFaceCulling,
-    ClientBlockPipeline::VisualReference                               visualReference,
-    ClientBlockPipeline::ITintResolver&                                tintResolver,
-    BiomeTintCache*                                                    biomeTintCache,
-    BlockPos const&                                                    chunkMinPos,
-    bool                                                               checkIgnoreBlockTransforms
-) {
+static br::client::render::WorldBlockRegistration const BasinExtractHook{[](Block const& block, BlockPos const& at) -> Block const* {
     Block const* use = &block;
-    if (visualReference == ClientBlockPipeline::VisualReference::Block) {
+    {
         auto const& name = block.getTypeName();
         bool        mine = name == kPress || name == kMixer || name == kBurner || name == kBasin;
         if (mine) {
-            BlockPos const& rel = iterData.relativePos;
-            BlockPos        pos{chunkMinPos.x + rel.x, chunkMinPos.y + rel.y, chunkMinPos.z + rel.z};
+            auto const& pos = at;
             {
                 auto&           s = state();
                 std::lock_guard lock(s.mutex);
@@ -520,8 +504,8 @@ LL_STATIC_HOOK(
             }
         }
     }
-    return origin(*use, iterData, extraction, worldView, shouldGenerateFaceCulling, visualReference, tintResolver, biomeTintCache, chunkMinPos, checkIgnoreBlockTransforms);
-}
+    return use;
+}};
 
 LL_TYPE_INSTANCE_HOOK(
     BasinRenderHook,
@@ -543,13 +527,11 @@ LL_TYPE_INSTANCE_HOOK(
 class BasinClientModule {
 public:
     void install() {
-        BasinExtractHook::hook();
         BasinRenderHook::hook();
         feature::net::client::on("basin.machines", [](Json const& msg) { onMachines(msg); });
         mExit = ll::event::EventBus::getInstance().emplaceListener<ll::event::ClientExitLevelEvent>([](auto&) { reset(); });
     }
     void uninstall() {
-        BasinExtractHook::unhook();
         BasinRenderHook::unhook();
         ll::event::EventBus::getInstance().removeListener(mExit);
     }

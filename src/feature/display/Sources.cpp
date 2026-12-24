@@ -241,7 +241,19 @@ Lines scoreboardLines(std::string const& objectiveName, TargetStats const& stats
     for (auto const& [id, value] : *obj->mScores) {
         IdentityDefinition const* def = id.mIdentityDef;
         if (!def) continue;
+#if BR_LL_VERSION >= 2660
+        std::string name = *def->mPlayerName;
+        if (def->mIdentityType == IdentityDefinition::Type::Player) {
+            auto const& online = resolver(ActorUniqueID{def->mPlayerId->mActorUniqueId});
+            if (!online.empty()) name = online;
+        } else if (def->mIdentityType == IdentityDefinition::Type::Entity) {
+            if (auto level = ll::service::getLevel())
+                if (auto* entity = level->fetchEntity(*def->mEntityId, false)) name = entity->getNameTag();
+        }
+        scores.emplace_back(value, std::move(name));
+#else
         scores.emplace_back(value, def->getName(resolver));
+#endif
     }
     std::sort(scores.begin(), scores.end(), [](auto const& a, auto const& b) { return a.first > b.first; });
     std::vector<std::pair<std::string, std::string>> entries;

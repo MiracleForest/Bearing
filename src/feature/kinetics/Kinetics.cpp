@@ -33,6 +33,7 @@
 #include "feature/kinetics/KineticsInternal.h"
 #include "game/Blocks.h"
 #include "game/WorldDb.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/Log.h"
 #include "mod/Module.h"
@@ -311,7 +312,7 @@ public:
             mBreakPending.erase(d.pos);
             if (region->getBlock(bp).getTypeName() != d.state.id) continue;
             BlockChangeContext ctx{};
-            level->destroyBlock(*region, bp, true, ctx);
+            game::destroyBlock(*level, *region, bp, true, ctx);
         }
         mBreaks = std::move(later);
     }

@@ -30,6 +30,7 @@
 #include "feature/common/Redstone.h"
 #include "feature/steam/SteamInternal.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 
 // The game doesn't export MolangVariableMap's default constructor (same inline definition as in
@@ -127,7 +128,7 @@ void popBlock(BlockSource& region, GlobalPos const& pos) {
     auto level = ll::service::getLevel();
     if (!level || !loaded(region, pos)) return;
     BlockChangeContext ctx{};
-    level->destroyBlock(region, game::blockPos(pos), true, ctx);
+    game::destroyBlock(*level, region, game::blockPos(pos), true, ctx);
 }
 
 void removeBlock(BlockSource& region, GlobalPos const& pos) {

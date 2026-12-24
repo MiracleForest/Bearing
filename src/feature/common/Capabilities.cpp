@@ -169,7 +169,14 @@ Handler composterHandler() {
         if (game::intState(block, "composter_fill_level").value_or(0) < 8) return empty();
         auto meal = make("minecraft:bone_meal");
         if (!meal || !filter(*meal)) return empty();
+#if BR_LL_VERSION >= 2660
+        if (!simulate) {
+            auto* cleared = game::blockWith("minecraft:composter", {{"composter_fill_level", 0}});
+            if (!cleared || !game::setBlock(at.region, at.pos, *cleared)) return empty();
+        }
+#else
         if (!simulate) return ComposterBlock::extractItem(at.region, block, at.pos);
+#endif
         return *meal;
     };
     return h;

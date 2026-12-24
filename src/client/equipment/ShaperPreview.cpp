@@ -30,6 +30,7 @@
 #include "core/equipment/Shaper.h"
 #include "feature/common/Items.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Module.h"
 
 namespace br::client::equipment {
@@ -90,7 +91,7 @@ std::vector<ce::IPos> brushPositions(LocalPlayer& p, ce::ShaperSettings const& s
     return ce::floodFill(st, start, face, [&](ce::IPos const& q) {
         if (replace) {
             auto const& b = region.getBlock(bp(q));
-            if (b.getBlockType().getDestroySpeed() < 0) return false;
+            if (game::destroySpeed(b) < 0) return false;
             if (!fuzzy && game::blockId(b) != targetId) return false;
             if (repl(q)) return false;
             if (surface) { // skip blocks covered by a sturdy face (DynamicBrush)

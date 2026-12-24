@@ -12,6 +12,7 @@
 #include "mc/world/item/ItemTag.h"
 
 #include "feature/common/Items.h"
+#include "game/LlCompat.h"
 #include "mod/Config.h"
 #include "mod/Log.h"
 #include "mod/Main.h"
@@ -147,7 +148,7 @@ std::set<std::string> const& closure(std::string const& tag) {
 bool inTag(std::string const& tag, ItemStack const& stack) {
     if (items::isEmpty(stack)) return false;
     if (closure(tag).contains(items::idOf(stack))) return true;
-    return stack.hasTag(ItemTag{HashedString(tag)});
+    return game::itemHasTag(stack, ItemTag{HashedString(tag)});
 }
 
 std::vector<std::string> tagItems(std::string const& tag) {

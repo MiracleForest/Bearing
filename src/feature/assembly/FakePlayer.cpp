@@ -32,6 +32,10 @@
 #include "mc/server/ServerPlayerSleepManager.h"
 #include "mc/server/SimulatedPlayer.h"
 #include "mc/server/commands/CommandSelectorBase.h"
+#if BR_LL_VERSION >= 2660
+#include "mc/server/commands/CommandSelector.h"
+#include "ll/api/event/world/ServerLevelTickEvent.h"
+#endif
 #include "mc/world/level/PlayerSleepStatus.h"
 #include "mc/world/actor/ActorType.h"
 #include "mc/world/actor/Mob.h"
@@ -150,6 +154,54 @@ void removeAll() {
 
 namespace {
 
+#if BR_LL_VERSION >= 2660
+template <class T>
+void excludeDeployers(CommandSelectorResults<T>& selected) {
+    if (!selected.data || players().empty()) return;
+    std::erase_if(*selected.data, [](T* actor) {
+        return actor && actor->isSimulatedPlayer() && isFakeId(actor->getOrCreateUniqueID().rawID);
+    });
+}
+
+LL_TYPE_INSTANCE_HOOK(DeployerSelectorHook, ll::memory::HookPriority::Normal, CommandSelector<Player>,
+                      &CommandSelector<Player>::results, CommandSelectorResults<Player>, CommandOrigin const& from) {
+    auto selected = origin(from);
+    excludeDeployers(selected);
+    return selected;
+}
+
+LL_TYPE_INSTANCE_HOOK(DeployerActorSelectorHook, ll::memory::HookPriority::Normal, CommandSelector<Actor>,
+                      &CommandSelector<Actor>::results, CommandSelectorResults<Actor>, CommandOrigin const& from) {
+    auto selected = origin(from);
+    excludeDeployers(selected);
+    return selected;
+}
+
+ll::event::ListenerPtr gSleep;
+void adjustSleepGoal() {
+    auto level = ll::service::getLevel();
+    if (!level || std::none_of(players().begin(), players().end(), [](auto const& kv) { return kv.second.id != 0; })) return;
+    auto& manager = static_cast<ServerPlayerSleepManager&>(level->getPlayerSleepManager());
+    if (!manager.mPlayerSleepStatus->mSleepingPlayerCount) return;
+    int real = 0;
+    level->forEachPlayer([&](Player& p) {
+        if (!(p.isSimulatedPlayer() && isFakeId(p.getOrCreateUniqueID().rawID)) && !p.isSpectator()) ++real;
+        return true;
+    });
+    float goal = (*manager.mPlayerSleepPercentageGetter)->getPlayerSleepPercentageGoal();
+    if (goal > 1.f) goal /= 100.f;
+    auto& status   = *manager.mPlayerSleepStatus;
+    int   required = std::max(1, static_cast<int>(std::ceil(goal * static_cast<float>(real))));
+    if (required >= status.mRequiredSleepingPlayerCount) return; // never makes sleeping harder
+    status.mRequiredSleepingPlayerCount = required;
+    if (status.mSleepingPlayerCount >= required && status.mSleepingPlayerCount > 0) manager.mEnoughPlayersAreSleeping = true;
+}
+
+LL_TYPE_INSTANCE_HOOK(DeployerExperienceHook, ll::memory::HookPriority::Normal, Actor, &Actor::getOnDeathExperience, int) {
+    if (isFakeId(mLastHurtByPlayerId->rawID)) return 0;
+    return origin();
+}
+#else
 // command selectors don't see the deployer players (fake player is no server player)
 LL_TYPE_INSTANCE_HOOK(
     DeployerSelectorHook,
@@ -201,6 +253,7 @@ LL_TYPE_INSTANCE_HOOK(
     if (isFakeId(owner.mLastHurtByPlayerId->rawID)) return 0;
     return origin(owner);
 }
+#endif
 
 // CKinetics.ignoreDeployerAttacks (DeployerFakePlayer.entitiesDontRetaliate): mobs of the
 // configured set never take a deployer player as their target (creepers by default)
@@ -214,6 +267,7 @@ LL_TYPE_INSTANCE_HOOK(DeployerAggroHook, ll::memory::HookPriority::Normal, Mob, 
     if (ignoresDeployer(*this, target)) return;
     origin(target);
 }
+#if BR_LL_VERSION < 2660
 // skeletons and wardens override setTarget
 LL_TYPE_INSTANCE_HOOK(DeployerAggroSkeletonHook, ll::memory::HookPriority::Normal, Skeleton, &Skeleton::$setTarget, void, ::Actor* target) {
     if (ignoresDeployer(*this, target)) return;
@@ -223,6 +277,7 @@ LL_TYPE_INSTANCE_HOOK(DeployerAggroWardenHook, ll::memory::HookPriority::Normal,
     if (ignoresDeployer(*this, target)) return;
     origin(target);
 }
+#endif
 
 ll::event::ListenerPtr gJoin;
 
@@ -230,11 +285,18 @@ ll::event::ListenerPtr gJoin;
 
 void install() {
     DeployerSelectorHook::hook();
+#if BR_LL_VERSION >= 2660
+    DeployerActorSelectorHook::hook();
+    gSleep = ll::event::EventBus::getInstance().emplaceListener<ll::event::ServerLevelTickEvent>([](auto&) { adjustSleepGoal(); });
+#else
     DeployerSleepHook::hook();
+#endif
     DeployerExperienceHook::hook();
     DeployerAggroHook::hook();
+#if BR_LL_VERSION < 2660
     DeployerAggroSkeletonHook::hook();
     DeployerAggroWardenHook::hook();
+#endif
     gJoin = ll::event::EventBus::getInstance().emplaceListener<ll::event::PlayerJoinEvent>([](ll::event::PlayerJoinEvent& ev) {
         // the joining player got the whole list: take the deployer players out of it
         auto id = ev.self().getOrCreateUniqueID().rawID;
@@ -246,11 +308,19 @@ void install() {
 
 void uninstall() {
     DeployerSelectorHook::unhook();
+#if BR_LL_VERSION >= 2660
+    DeployerActorSelectorHook::unhook();
+    if (gSleep) ll::event::EventBus::getInstance().removeListener(gSleep);
+    gSleep = nullptr;
+#else
     DeployerSleepHook::unhook();
+#endif
     DeployerExperienceHook::unhook();
     DeployerAggroHook::unhook();
+#if BR_LL_VERSION < 2660
     DeployerAggroSkeletonHook::unhook();
     DeployerAggroWardenHook::unhook();
+#endif
     if (gJoin) ll::event::EventBus::getInstance().removeListener(gJoin);
     gJoin = nullptr;
 }

@@ -46,6 +46,7 @@
 #include "feature/kinetics/Kinetics.h"
 #include "feature/tracks/Tracks.h"
 #include "game/Blocks.h"
+#include "game/LlCompat.h"
 #include "mod/Log.h"
 #include "mod/Module.h"
 
@@ -237,7 +238,7 @@ Result defaultOnSneakWrenched(Context& ctx) {
     auto drops = ctx.player.isCreative() ? std::vector<ItemStack>{} : lootOf(ctx.region, bp, ctx.block, ctx.player.getSelectedItem());
     disassembleAnchoredAt(ctx.pos);
     bool removed = false;
-    if (auto level = ll::service::getLevel()) removed = level->destroyBlock(ctx.region, bp, false, BlockChangeContext{});
+    if (auto level = ll::service::getLevel()) removed = game::destroyBlock(*level, ctx.region, bp, false, BlockChangeContext{});
     if (!removed) removed = game::clearBlock(ctx.region, bp);
     if (!removed || &ctx.region.getBlock(bp) == &ctx.block) return Result::Success; // protected: nothing given
     for (auto& d : drops) giveBack(ctx.player, d);

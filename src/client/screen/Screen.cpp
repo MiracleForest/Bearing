@@ -58,6 +58,14 @@ mce::Color toColor(unsigned argb) {
 
 RectangleArea area(float x, float y, float w, float h) { return RectangleArea{x, x + w, y, y + h}; }
 
+Font* fontOf(FontHandle const& handle) {
+#if BR_LL_VERSION >= 2660
+    return handle.mDefaultFont.get();
+#else
+    return &handle.getFont();
+#endif
+}
+
 constexpr float kSlotSize      = 18;
 constexpr float kInvWidth      = 176;
 constexpr float kInvHeight     = 90;
@@ -493,22 +501,25 @@ void Canvas::bevel(Rect const& r, unsigned fillArgb, unsigned light, unsigned da
 void Canvas::text(float x, float y, std::string const& s, unsigned argb, Align align, bool shadow) {
     auto* client = currentClient();
     if (!client || s.empty()) return;
-    auto  font = client->getFontHandle();
-    float w    = textWidth(s);
+    auto  handle = client->getFontHandle();
+    auto* font   = fontOf(handle);
+    if (!font) return;
+    float w    = static_cast<float>(mCtx.getLineLength(*font, s, 1.0f, false));
     float left = align == Align::Left ? x : align == Align::Centre ? x - w / 2 : x - w;
     // showColorSymbol off: "§7" etc. colour the text (server lines carry the colours)
     // instead of being drawn as characters
     TextMeasureData  measure{1.0f, 0.0f, shadow, false, false, ui::TextAlignment::Left};
     CaretMeasureData caret{-1, false};
     auto             col = toColor(argb);
-    mCtx.drawText(font.getFont(), area(mX + left, mY + y, w + 4, kFontHeight + 2), std::string(s), col, col.a, ui::TextAlignment::Left, measure, caret);
+    mCtx.drawText(*font, area(mX + left, mY + y, w + 4, kFontHeight + 2), std::string(s), col, col.a, ui::TextAlignment::Left, measure, caret);
 }
 
 float Canvas::textWidth(std::string const& s) const {
     auto* client = currentClient();
     if (!client) return 0;
-    auto font = client->getFontHandle();
-    return static_cast<float>(mCtx.getLineLength(font.getFont(), s, 1.0f, false));
+    auto  handle = client->getFontHandle();
+    auto* font   = fontOf(handle);
+    return font ? static_cast<float>(mCtx.getLineLength(*font, s, 1.0f, false)) : 0.f;
 }
 
 void Canvas::item(ItemStack const& stack, float x, float y, bool showCount) {
@@ -657,7 +668,13 @@ void open(std::unique_ptr<Screen> screen) {
     if (!c) return;
     s.baseScene     = topScene();
     s.framesWaiting = 0;
+#if BR_LL_VERSION >= 2660
+    // The host supplies the cursor and Esc handling. Bearing draws over it.
+    if (auto scene = c->getSceneFactory().createCommonDialogInfoScreen("", ""))
+        c->getClientSceneStack()->pushScreen(scene, false);
+#else
     if (auto scene = c->getSceneFactory().createMobEffectsScreen()) c->getClientSceneStack()->pushScreen(scene, false);
+#endif
 }
 
 void close() { closeNow(true); }
